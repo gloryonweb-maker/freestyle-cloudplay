@@ -2,7 +2,7 @@
  * Freestyle CloudPlay - TizenBrew site modification module
  * Target: Samsung The Freestyle 1st gen (Tizen 6.5, Chromium 108)
  *
- * v0.1.0
+ * v0.1.1 (v0.1.0 did not launch: evaluateScriptOnDocumentStart removed)
  *  1. Pretend to be desktop Chrome so the site does not show the
  *     "this version is no longer supported" (SMART-TV) screen.
  *  2. Turn off heavy visual effects (blur, animations, smooth scroll)
