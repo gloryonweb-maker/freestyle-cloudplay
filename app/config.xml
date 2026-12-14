@@ -5,12 +5,20 @@
     <author href="https://github.com/gloryonweb-maker">gloryonweb-maker</author>
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>
+    <feature name="http://tizen.org/feature/web.service"/>
     <icon src="icon.png"/>
     <name>CloudPlay</name>
     <tizen:metadata key="http://samsung.com/tv/metadata/use.game.mode" value="true"/>
     <tizen:metadata key="http://samsung.com/tv/metadata/floating.navigation" value="false"/>
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
     <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+    <tizen:privilege name="http://developer.samsung.com/privilege/network.public"/>
     <tizen:profile name="tv-samsung"/>
+    <tizen:service id="FrstyCloud.CloudPlayService">
+        <tizen:content src="service/index.js"/>
+        <tizen:name>CloudPlayService</tizen:name>
+        <tizen:description>Adds remote, back key and cursor helpers to the Xbox site</tizen:description>
+    </tizen:service>
     <tizen:setting screen-orientation="landscape" context-menu="enable" background-support="disable" encryption="disable" install-location="auto" hwkey-event="enable" pointing-device-support="enable"/>
 </widget>

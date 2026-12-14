@@ -2,10 +2,11 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
 <title>CloudPlay</title>
 <style>
   html, body {
-    margin: 0; height: 100%; background: #14162e; color: #e8e8ff;
+    margin: 0; width: 1920px; height: 1080px; background: #14162e; color: #e8e8ff;
     font-family: sans-serif; overflow: hidden;
   }
   .wrap {
@@ -15,6 +16,7 @@
   img { width: 220px; height: 220px; }
   .title { font-size: 44px; font-weight: bold; }
   .msg { font-size: 26px; opacity: 0.75; }
+  .note { font-size: 22px; opacity: 0.6; max-width: 1200px; text-align: center; line-height: 1.5; }
   .err { font-size: 24px; color: #ff9a9a; display: none; text-align: center; }
 </style>
 </head>
@@ -23,51 +25,152 @@
   <img src="icon.png" alt="">
   <div class="title">CloudPlay</div>
   <div class="msg" id="msg">불러오는 중…</div>
+  <div class="note" id="note"></div>
   <div class="err" id="err">연결이 안 돼요. 와이파이를 확인하고 앱을 다시 열어 주세요.</div>
 </div>
 <script>
 (function () {
   'use strict';
 
-  // Cloud gaming page to open.
-  var TARGET_URL = 'https://www.xbox.com/play';
+  // Cloud gaming home. When nobody is signed in, the helper opens the
+  // Microsoft sign-in page from there.
+  var TARGET_URL = 'https://play.xbox.com/ko-KR/play';
 
-  // Desktop Chrome UA. The page refuses the TV UA ("SMART-TV"),
-  // and the projector's engine is Chromium 108, so claim Chrome 108.
+  // Desktop Chrome UA. The site refuses the TV UA ("SMART-TV"), and the
+  // projector's engine is Chromium 108, so claim Chrome 108.
   var DESKTOP_UA =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
     '(KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36';
 
+  var SERVICE = 'http://127.0.0.1:8095';
+  // How long to wait for the helper service before opening the site without it.
+  var HELPER_WAIT_MS = 15000;
+
+  var msg = document.getElementById('msg');
+  var note = document.getElementById('note');
+  var started = Date.now();
   var gone = false;
-  function go() {
+  var askedStart = false;
+  var launchedService = false;
+
+  // Keys the remote should send to the page (Back is sent by default).
+  try {
+    if (window.tizen && tizen.tvinputdevice) {
+      ['MediaPlayPause', 'MediaPlay', 'MediaPause'].forEach(function (k) {
+        try { tizen.tvinputdevice.registerKey(k); } catch (e) {}
+      });
+    }
+  } catch (e) {}
+
+  // Back on the splash closes the app.
+  window.addEventListener('keydown', function (e) {
+    if (e.keyCode === 10009) {
+      try { tizen.application.getCurrentApplication().exit(); } catch (err) {}
+    }
+  });
+
+  function open() {
     if (gone) return;
-    gone = true;
     if (!navigator.onLine) {
-      document.getElementById('msg').style.display = 'none';
+      msg.style.display = 'none';
       document.getElementById('err').style.display = 'block';
-      gone = false;
       return;
     }
+    gone = true;
     location.replace(TARGET_URL);
+  }
+
+  function openWithoutHelper(reason) {
+    if (gone) return;
+    msg.textContent = '도우미 없이 열어요';
+    note.textContent = '리모컨 이동·뒤로가기를 쓰려면 개발자 모드의 Host PC IP를 127.0.0.1로 바꾸고 재부팅해 주세요.' +
+      (reason ? ' (' + reason + ')' : '');
+    setTimeout(open, 4000);
+  }
+
+  function ask(path, cb) {
+    var x = new XMLHttpRequest();
+    x.timeout = 1500;
+    x.onload = function () {
+      var r = null;
+      try { r = JSON.parse(x.responseText); } catch (e) {}
+      cb(r);
+    };
+    x.onerror = x.ontimeout = function () { cb(null); };
+    x.open('GET', SERVICE + path);
+    x.send();
+  }
+
+  function launchService() {
+    if (launchedService) return;
+    launchedService = true;
+    try {
+      var pkg = tizen.application.getCurrentApplication().appInfo.packageId;
+      tizen.application.launchAppControl(
+        new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'),
+        pkg + '.CloudPlayService',
+        function () {},
+        function (e) { openWithoutHelper('service: ' + e.message); }
+      );
+    } catch (e) {
+      openWithoutHelper('service: ' + e.message);
+    }
+  }
+
+  function poll() {
+    if (gone) return;
+    if (Date.now() - started > HELPER_WAIT_MS) return openWithoutHelper('시간 초과');
+    ask('/status', function (r) {
+      if (gone) return;
+      if (!r) {
+        // Service not running yet.
+        launchService();
+        return setTimeout(poll, 500);
+      }
+      if (r.state === 'ready') {
+        msg.textContent = 'Xbox로 이동 중…';
+        return open();
+      }
+      if (r.state === 'failed') return openWithoutHelper(r.error);
+      if (r.state === 'idle' && !askedStart) {
+        // This restarts the app with the helper attached; the new instance
+        // of this page then finds the service "ready".
+        askedStart = true;
+        msg.textContent = '준비 중…';
+        // The service reopens the app with the helper attached; close this
+        // copy so it can.
+        ask('/start', function () {
+          try { tizen.application.getCurrentApplication().exit(); } catch (e) {}
+        });
+      }
+      setTimeout(poll, 400);
+    });
+  }
+
+  var begun = false;
+  function begin() {
+    if (begun) return;
+    begun = true;
+    if (window.tizen && tizen.application) poll();
+    else open(); // opened in a normal browser
   }
 
   try {
     if (window.tizen && tizen.websetting) {
-      tizen.websetting.setUserAgentString(DESKTOP_UA, go, go);
+      tizen.websetting.setUserAgentString(DESKTOP_UA, begin, begin);
     } else {
-      go();
+      begin();
     }
   } catch (e) {
-    go();
+    begin();
   }
-
   // Safety net in case neither callback fires.
-  setTimeout(go, 3000);
+  setTimeout(begin, 3000);
 
   window.addEventListener('online', function () {
     document.getElementById('err').style.display = 'none';
-    document.getElementById('msg').style.display = 'block';
-    go();
+    msg.style.display = 'block';
+    if (!gone) open();
   });
 })();
 </script>

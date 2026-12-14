@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'app/**'
+      - 'service-src/**'
       - '.github/workflows/build-app.yml'
   workflow_dispatch:
 
@@ -71,6 +72,18 @@ jobs:
           XML
           sed -i 's/^ *//' "${GITHUB_WORKSPACE}/profile/profiles.xml"
           tizen cli-config "profiles.path=${GITHUB_WORKSPACE}/profile/profiles.xml"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build helper service
+        working-directory: service-src
+        run: |
+          exec > >(tee -a "${GITHUB_WORKSPACE}/build.log") 2>&1
+          npm ci
+          npm run build
+          ls -la ../app/service
 
       - name: Set app version (1.0.<build number>)
         run: |
