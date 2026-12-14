@@ -20,5 +20,5 @@
 ## 구조
 
 - `app/` : 전용 앱 (config.xml, index.html, icon.png)
-- `.github/workflows/build-app.yml` : 태그(v*)를 올리면 앱을 빌드·서명해서 릴리스에 올린다.
+- `.github/workflows/build-app.yml` : main에 app/ 변경이 올라가면 앱을 빌드·서명해서 릴리스(v1.0.<빌드번호>)에 올린다.
 - `package.json`, `userScript.js` : 처음에 만든 TizenBrew 모듈 버전(지금은 전용 앱으로 대체).

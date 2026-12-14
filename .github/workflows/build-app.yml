@@ -2,8 +2,10 @@ name: Build CloudPlay app (.wgt)
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/build-app.yml'
   workflow_dispatch:
 
 permissions:
@@ -62,10 +64,10 @@ jobs:
           sed -i 's/^ *//' "${GITHUB_WORKSPACE}/profile/profiles.xml"
           tizen cli-config "profiles.path=${GITHUB_WORKSPACE}/profile/profiles.xml"
 
-      - name: Set app version from tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Set app version (1.0.<build number>)
         run: |
-          VER="${GITHUB_REF_NAME#v}"
+          VER="1.0.${GITHUB_RUN_NUMBER}"
+          echo "APP_VER=${VER}" >> "$GITHUB_ENV"
           sed -i "s/ version=\"[0-9.]*\" viewmodes/ version=\"${VER}\" viewmodes/" app/config.xml
           grep -o 'version="[0-9.]*" viewmodes' app/config.xml
 
@@ -91,7 +93,9 @@ jobs:
           path: release/CloudPlay.wgt
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.APP_VER }}
+          name: CloudPlay v${{ env.APP_VER }}
+          make_latest: true
           files: release/CloudPlay.wgt
