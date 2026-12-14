@@ -5,7 +5,7 @@
   "description": "Background service for CloudPlay: adds remote/back/cursor helpers to the Xbox site.",
   "main": "index.js",
   "scripts": {
-    "build": "node make-inject.js && babel index.js inject-source.js css-downlevel.js --out-dir transpiled && ncc build transpiled/index.js -o ../app/service --minify"
+    "build": "node make-inject.js && babel index.js inject-source.js css-downlevel.js js-downlevel.js updater.js --out-dir transpiled && ncc build transpiled/index.js -o ../app/service --minify"
   },
   "dependencies": {
     "adbhost": "0.0.2",

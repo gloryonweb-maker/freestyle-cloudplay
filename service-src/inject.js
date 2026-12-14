@@ -489,21 +489,21 @@
         watched && watched.add(root); apply(root); ro.observe(root);
       }
     }
-    var pending = [];
+    // One document-wide look per batch of DOM changes: far cheaper on this
+    // CPU than a query under every added node.
     var queued = false;
     new MutationObserver(function (records) {
+      if (queued) return;
       for (var i = 0; i < records.length; i++) {
-        var added = records[i].addedNodes;
-        for (var j = 0; j < added.length; j++) if (added[j].nodeType === 1) pending.push(added[j]);
-      }
-      if (!queued) {
-        queued = true;
-        // Before the next paint, so the site measures the sized tiles.
-        Promise.resolve().then(function () {
-          queued = false;
-          var todo = pending; pending = [];
-          for (var k = 0; k < todo.length; k++) scan(todo[k]);
-        });
+        if (records[i].addedNodes.length) {
+          queued = true;
+          // Before the next paint, so the site measures the sized tiles.
+          Promise.resolve().then(function () {
+            queued = false;
+            scan(document);
+          });
+          return;
+        }
       }
     }).observe(document, { childList: true, subtree: true });
   })();

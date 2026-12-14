@@ -88,9 +88,9 @@
     setTimeout(open, 4000);
   }
 
-  function ask(path, cb) {
+  function ask(path, cb, timeout) {
     var x = new XMLHttpRequest();
-    x.timeout = 1500;
+    x.timeout = timeout || 1500;
     x.onload = function () {
       var r = null;
       try { r = JSON.parse(x.responseText); } catch (e) {}
@@ -117,6 +117,36 @@
     }
   }
 
+  // New releases install themselves through the helper service.
+  var updateChecked = false;
+  function appVersion() {
+    try { return tizen.application.getCurrentApplication().appInfo.version; } catch (e) { return '0'; }
+  }
+  function checkUpdate() {
+    ask('/update?have=' + appVersion(), function (u) {
+      if (u && u.state === 'available' && u.latest) return runUpdate(u.latest);
+      started = Date.now();
+      poll();
+    }, 4000);
+  }
+  function runUpdate(version) {
+    msg.textContent = '새 버전 ' + version + ' 설치 중…';
+    note.textContent = '1~2분 걸려요. 앱이 꺼지면 다시 켜 주세요.';
+    ask('/update/install', function () {});
+    (function watch() {
+      setTimeout(function () {
+        ask('/update?have=' + appVersion(), function (u) {
+          if (u && u.state === 'failed') {
+            note.textContent = '업데이트를 못 했어요. 지금 버전으로 열어요. (' + u.error + ')';
+            started = Date.now();
+            return setTimeout(poll, 2000);
+          }
+          watch();
+        }, 4000);
+      }, 1500);
+    })();
+  }
+
   function poll() {
     if (gone) return;
     if (Date.now() - started > HELPER_WAIT_MS) return openWithoutHelper('시간 초과');
@@ -126,6 +156,10 @@
         // Service not running yet.
         launchService();
         return setTimeout(poll, 500);
+      }
+      if (!updateChecked) {
+        updateChecked = true;
+        return checkUpdate();
       }
       if (r.state === 'ready') {
         msg.textContent = 'Xbox로 이동 중…';

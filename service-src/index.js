@@ -15,6 +15,8 @@
  * The app page talks to it over plain HTTP on 127.0.0.1:8095:
  *   GET /status -> {"state": "idle"|"starting"|"ready"|"failed", "error": "..."}
  *   GET /start  -> starts the attach if not running yet
+ *   GET /update?have=1.0.6 -> {"state": "none"|"available"|..., "latest": "1.0.7"}
+ *   GET /update/install     -> downloads and installs the latest release
  *
  * Needs: developer mode on, Host PC IP set to 127.0.0.1.
  */
@@ -24,6 +26,8 @@ var adbhost = require('adbhost');
 var WebSocket = require('ws');
 var INJECT = require('./inject-source.js');
 var css = require('./css-downlevel.js');
+var js = require('./js-downlevel.js');
+var updater = require('./updater.js');
 
 var APP_ID = 'FrstyCloud.CloudPlay';
 var PORT = 8095;
@@ -78,6 +82,34 @@ function launchInDebug(cb) {
   setTimeout(function () { finish('sdb: timeout'); }, 15000);
 }
 
+// Runs "shell:0 <cmd>" on the daemon; onData gets its output, onDone(err)
+// runs once when the command ends or the connection fails.
+function sdbShell(cmd, onData, onDone) {
+  var done = false;
+  function finish(err) {
+    if (done) return;
+    done = true;
+    try { client._stream.end(); } catch (e) {}
+    onDone(err);
+  }
+  var client;
+  try {
+    client = adbhost.createConnection({ host: HOST, port: 26101 });
+  } catch (e) {
+    return finish('sdb: ' + e.message);
+  }
+  client._stream.on('error', function (e) { finish('sdb: ' + (e.code || e.message)); });
+  client._stream.on('connect', function () {
+    setTimeout(function () {
+      var sh = client.createStream('shell:0 ' + cmd);
+      sh.on('data', function (d) { onData(d.toString()); });
+      sh.on('end', function () { finish(); });
+      sh.on('close', function () { finish(); });
+    }, 800);
+  });
+  setTimeout(function () { finish('sdb: timeout'); }, 180000);
+}
+
 // ---------- DevTools ----------
 function getJson(port, cb) {
   http.get({ host: HOST, port: port, path: '/json' }, function (res) {
@@ -116,8 +148,12 @@ function attach(port, attempt) {
         send('Storage.clearDataForOrigin', { origin: origin, storageTypes: 'service_workers,cache_storage' });
       });
       send('Page.addScriptToEvaluateOnNewDocument', { source: INJECT });
-      // Rewrite the site's stylesheets on their way in (see css-downlevel.js).
-      send('Fetch.enable', { patterns: [{ urlPattern: '*', resourceType: 'Stylesheet', requestStage: 'Response' }] });
+      // Rewrite the site's stylesheets and scripts on their way in (see
+      // css-downlevel.js and js-downlevel.js).
+      send('Fetch.enable', { patterns: [
+        { urlPattern: '*', resourceType: 'Stylesheet', requestStage: 'Response' },
+        { urlPattern: 'https://play.xbox.com/*', resourceType: 'Script', requestStage: 'Response' }
+      ] });
       setState('ready');
     });
     ws.on('message', function (raw) {
@@ -130,7 +166,8 @@ function attach(port, attempt) {
         return;
       }
       if (msg.method === 'Fetch.requestPaused') {
-        rewriteStylesheet(send, msg.params);
+        if (msg.params.resourceType === 'Script') rewriteScript(send, msg.params);
+        else rewriteStylesheet(send, msg.params);
       } else if (msg.method === 'Inspector.detached' || msg.method === 'Inspector.targetCrashed') {
         try { ws.close(); } catch (e) {}
       }
@@ -198,6 +235,47 @@ function reopenApp() {
   }
 }
 
+// url -> false (left as is) or the rewritten text (base64). The site's
+// script names carry a content hash, so one look per URL is enough.
+var jsSeen = {};
+
+function rewriteScript(send, p) {
+  var url = p.request.url;
+  function pass() { send('Fetch.continueRequest', { requestId: p.requestId }); }
+  if (p.responseErrorReason || !p.responseStatusCode || p.responseStatusCode >= 300) return pass();
+  var seen = jsSeen[url];
+  if (seen === false) return pass();
+  function fulfill(b64) {
+    var headers = (p.responseHeaders || []).filter(function (h) {
+      return !/^(content-length|content-encoding)$/i.test(h.name);
+    });
+    send('Fetch.fulfillRequest', {
+      requestId: p.requestId, responseCode: p.responseStatusCode,
+      responseHeaders: headers, body: b64
+    });
+  }
+  if (seen) return fulfill(seen);
+  send('Fetch.getResponseBody', { requestId: p.requestId }, function (err, res) {
+    if (err || !res) return pass();
+    try {
+      var text = res.base64Encoded ? bufferFrom(res.body, 'base64').toString('utf8') : res.body;
+      var out = js.downlevel(text);
+      if (out === text) {
+        jsSeen[url] = false;
+        return pass();
+      }
+      var b64 = bufferFrom(out, 'utf8').toString('base64');
+      jsSeen[url] = b64;
+      console.log('[cloudplay] rewrote script ' + url);
+      fulfill(b64);
+    } catch (e) {
+      console.log('[cloudplay] script rewrite failed for ' + url + ': ' + e.message);
+      jsSeen[url] = false;
+      pass();
+    }
+  });
+}
+
 function start() {
   if (state === 'starting' || state === 'ready') return;
   setState('starting');
@@ -223,6 +301,23 @@ function serve() {
   http.createServer(function (req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Content-Type', 'application/json');
+    if (req.url.indexOf('/update/install') === 0) {
+      updater.install(sdbShell);
+      return res.end(JSON.stringify(updater.info));
+    }
+    if (req.url.indexOf('/update') === 0) {
+      var have = (/[?&]have=([0-9.]+)/.exec(req.url) || [])[1] || '0';
+      var answered = false;
+      var reply = function () {
+        if (answered) return;
+        answered = true;
+        res.end(JSON.stringify(updater.info));
+      };
+      updater.check(have, reply);
+      // Do not hold the app's start for a slow network.
+      setTimeout(reply, 2500);
+      return;
+    }
     if (req.url.indexOf('/start') === 0) {
       // Retry after a failure, but not while starting or attached.
       if (state === 'failed') state = 'idle';
