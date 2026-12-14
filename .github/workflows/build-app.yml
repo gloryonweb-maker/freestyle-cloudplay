@@ -30,11 +30,15 @@ jobs:
           key: cloudplay-author-key-v1
 
       - name: Install tools
-        run: sudo apt-get install -y expect zip
+        run: |
+          exec > >(tee -a "${GITHUB_WORKSPACE}/build.log") 2>&1
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq expect zip
 
       - name: Install Tizen Studio CLI
         run: |
-          curl -sSLo tizen-installer "https://download.tizen.org/sdk/Installer/tizen-studio_${TIZEN_STUDIO_VER}/web-cli_Tizen_Studio_${TIZEN_STUDIO_VER}_ubuntu-64.bin"
+          exec > >(tee -a "${GITHUB_WORKSPACE}/build.log") 2>&1
+          curl -fsSLo tizen-installer "https://download.tizen.org/sdk/Installer/tizen-studio_${TIZEN_STUDIO_VER}/web-cli_Tizen_Studio_${TIZEN_STUDIO_VER}_ubuntu-64.bin"
           chmod +x tizen-installer
           ./tizen-installer --accept-license "${GITHUB_WORKSPACE}/tizen-studio"
           rm tizen-installer
@@ -43,12 +47,14 @@ jobs:
       - name: Create author certificate (first run only)
         if: steps.keycache.outputs.cache-hit != 'true'
         run: |
+          exec > >(tee -a "${GITHUB_WORKSPACE}/build.log") 2>&1
           mkdir -p keystore
           tizen certificate -a CloudPlay -p "$KEY_PW" -c KR -n gloryonweb -f cloudplay-author -- "${GITHUB_WORKSPACE}/keystore"
           ls -la keystore
 
       - name: Write signing profile
         run: |
+          exec > >(tee -a "${GITHUB_WORKSPACE}/build.log") 2>&1
           CERTS="${GITHUB_WORKSPACE}/tizen-studio/tools/certificate-generator/certificates"
           mkdir -p "${GITHUB_WORKSPACE}/profile"
           cat > "${GITHUB_WORKSPACE}/profile/profiles.xml" <<XML
@@ -66,6 +72,7 @@ jobs:
 
       - name: Set app version (1.0.<build number>)
         run: |
+          exec > >(tee -a "${GITHUB_WORKSPACE}/build.log") 2>&1
           VER="1.0.${GITHUB_RUN_NUMBER}"
           echo "APP_VER=${VER}" >> "$GITHUB_ENV"
           sed -i "s/ version=\"[0-9.]*\" viewmodes/ version=\"${VER}\" viewmodes/" app/config.xml
@@ -74,6 +81,7 @@ jobs:
       - name: Build and sign
         working-directory: app
         run: |
+          exec > >(tee -a "${GITHUB_WORKSPACE}/build.log") 2>&1
           tizen build-web -e ".*" -e "*.md"
           expect -c '
             set timeout -1
@@ -99,3 +107,20 @@ jobs:
           name: CloudPlay v${{ env.APP_VER }}
           make_latest: true
           files: release/CloudPlay.wgt
+
+      - name: Publish build log on failure
+        if: failure()
+        run: |
+          echo '```' > log.md
+          tail -c 50000 build.log >> log.md || echo "no log" >> log.md
+          echo '```' >> log.md
+
+      - name: Upload failure log as prerelease
+        if: failure()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-log-${{ github.run_number }}
+          name: build log ${{ github.run_number }} (failed)
+          prerelease: true
+          make_latest: false
+          body_path: log.md
