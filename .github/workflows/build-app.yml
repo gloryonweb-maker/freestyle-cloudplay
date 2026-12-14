@@ -1,0 +1,97 @@
+name: Build CloudPlay app (.wgt)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  TIZEN_STUDIO_VER: 5.6
+  # The author key only lives in the Actions cache of this repo.
+  KEY_PW: cloudplay-author-key
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore author certificate
+        id: keycache
+        uses: actions/cache@v4
+        with:
+          path: keystore
+          key: cloudplay-author-key-v1
+
+      - name: Install tools
+        run: sudo apt-get install -y expect zip
+
+      - name: Install Tizen Studio CLI
+        run: |
+          curl -sSLo tizen-installer "https://download.tizen.org/sdk/Installer/tizen-studio_${TIZEN_STUDIO_VER}/web-cli_Tizen_Studio_${TIZEN_STUDIO_VER}_ubuntu-64.bin"
+          chmod +x tizen-installer
+          ./tizen-installer --accept-license "${GITHUB_WORKSPACE}/tizen-studio"
+          rm tizen-installer
+          echo "${GITHUB_WORKSPACE}/tizen-studio/tools/ide/bin" >> "$GITHUB_PATH"
+
+      - name: Create author certificate (first run only)
+        if: steps.keycache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p keystore
+          tizen certificate -a CloudPlay -p "$KEY_PW" -c KR -n gloryonweb -f cloudplay-author -- "${GITHUB_WORKSPACE}/keystore"
+          ls -la keystore
+
+      - name: Write signing profile
+        run: |
+          CERTS="${GITHUB_WORKSPACE}/tizen-studio/tools/certificate-generator/certificates"
+          mkdir -p "${GITHUB_WORKSPACE}/profile"
+          cat > "${GITHUB_WORKSPACE}/profile/profiles.xml" <<XML
+          <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+          <profiles active="CloudPlay-Old" version="3.1">
+          <profile name="CloudPlay-Old">
+          <profileitem ca="${CERTS}/developer/tizen-developer-ca.cer" distributor="0" key="${GITHUB_WORKSPACE}/keystore/cloudplay-author.p12" password="${KEY_PW}" rootca=""/>
+          <profileitem ca="${CERTS}/distributor/sdk-public/tizen-distributor-ca.cer" distributor="1" key="${CERTS}/distributor/sdk-public/tizen-distributor-signer.p12" password="tizenpkcs12passfordsigner" rootca=""/>
+          <profileitem ca="" distributor="2" key="" password="" rootca=""/>
+          </profile>
+          </profiles>
+          XML
+          sed -i 's/^ *//' "${GITHUB_WORKSPACE}/profile/profiles.xml"
+          tizen cli-config "profiles.path=${GITHUB_WORKSPACE}/profile/profiles.xml"
+
+      - name: Set app version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          sed -i "s/ version=\"[0-9.]*\" viewmodes/ version=\"${VER}\" viewmodes/" app/config.xml
+          grep -o 'version="[0-9.]*" viewmodes' app/config.xml
+
+      - name: Build and sign
+        working-directory: app
+        run: |
+          tizen build-web -e ".*" -e "*.md"
+          expect -c '
+            set timeout -1
+            spawn tizen package -t wgt -s CloudPlay-Old -o ../release -- .buildResult
+            expect eof
+            catch wait result
+            exit [lindex $result 3]
+          '
+          ls -la ../release
+          mv ../release/*.wgt ../release/CloudPlay.wgt
+          unzip -l ../release/CloudPlay.wgt
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: CloudPlay-wgt
+          path: release/CloudPlay.wgt
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/CloudPlay.wgt
