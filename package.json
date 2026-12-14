@@ -1,6 +1,6 @@
 {
   "name": "freestyle-cloudplay",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "TizenBrew module for running cloud gaming web on Samsung The Freestyle (1st gen, Tizen 6.5)",
   "packageType": "mods",
   "appName": "Freestyle CloudPlay",
