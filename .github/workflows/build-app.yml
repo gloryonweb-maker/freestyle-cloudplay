@@ -85,16 +85,21 @@ jobs:
         run: |
           exec > >(tee -a "${GITHUB_WORKSPACE}/build.log") 2>&1
           tizen build-web -e ".*" -e "*.md"
-          expect -c '
-            set timeout -1
-            spawn tizen package -t wgt -s CloudPlay-Old -o ../release -- .buildResult
-            expect eof
-            catch wait result
-            exit [lindex $result 3]
-          '
-          ls -la ../release
-          mv ../release/*.wgt ../release/CloudPlay.wgt
-          unzip -l ../release/CloudPlay.wgt
+          mkdir -p ../release
+          set +e
+          tizen package -t wgt -s CloudPlay-Old -o "${GITHUB_WORKSPACE}/release" -- "${GITHUB_WORKSPACE}/app/.buildResult" < /dev/null
+          RC=$?
+          set -e
+          echo "package exit code: $RC"
+          echo "--- cli.log ---"
+          find "${GITHUB_WORKSPACE}" "$HOME" -name cli.log -path "*cli/logs*" 2>/dev/null | while read f; do echo "== $f"; tail -40 "$f"; done
+          echo "--- wgt files ---"
+          find "${GITHUB_WORKSPACE}" -name "*.wgt" -not -path "*/tizen-studio/*" 2>/dev/null
+          ls -la "${GITHUB_WORKSPACE}/release"
+          WGT=$(find "${GITHUB_WORKSPACE}/release" -name "*.wgt" | head -1)
+          test -n "$WGT"
+          [ "$WGT" = "${GITHUB_WORKSPACE}/release/CloudPlay.wgt" ] || mv "$WGT" "${GITHUB_WORKSPACE}/release/CloudPlay.wgt"
+          unzip -l "${GITHUB_WORKSPACE}/release/CloudPlay.wgt"
 
       - name: Upload build
         uses: actions/upload-artifact@v4
