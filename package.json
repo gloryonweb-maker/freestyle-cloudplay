@@ -1,0 +1,19 @@
+{
+  "name": "freestyle-cloudplay",
+  "version": "0.1.0",
+  "description": "TizenBrew module for running cloud gaming web on Samsung The Freestyle (1st gen, Tizen 6.5)",
+  "packageType": "mods",
+  "appName": "Freestyle CloudPlay",
+  "websiteURL": "https://www.xbox.com/play",
+  "main": "userScript.js",
+  "evaluateScriptOnDocumentStart": true,
+  "keys": [],
+  "keywords": [
+    "tizenbrew",
+    "tizen",
+    "samsung",
+    "freestyle",
+    "cloud-gaming"
+  ],
+  "license": "MIT"
+}
