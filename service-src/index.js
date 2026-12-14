@@ -188,6 +188,16 @@ function rewriteStylesheet(send, p) {
   });
 }
 
+function reopenApp() {
+  try {
+    tizen.application.launch(APP_ID, function () {}, function (e) {
+      console.log('[cloudplay] reopen failed: ' + (e && e.message));
+    });
+  } catch (e) {
+    console.log('[cloudplay] reopen failed: ' + e.message);
+  }
+}
+
 function start() {
   if (state === 'starting' || state === 'ready') return;
   setState('starting');
@@ -195,7 +205,13 @@ function start() {
   // app that is not running, so give it a moment to go.
   setTimeout(function () {
     launchInDebug(function (err, port) {
-      if (err) return setState('failed', err);
+      if (err) {
+        setState('failed', err);
+        // The app closed itself for the debug launch: bring it back without
+        // the helper, so the person is not left at the TV home screen.
+        reopenApp();
+        return;
+      }
       console.log('[cloudplay] inspector port ' + port);
       attach(port);
     });
