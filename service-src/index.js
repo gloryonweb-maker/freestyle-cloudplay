@@ -34,6 +34,24 @@ var PORT = 8095;
 // Only for testing from a PC; on the projector both stay 127.0.0.1.
 var HOST = process.env.CLOUDPLAY_TV_HOST || '127.0.0.1';
 
+// "tv": the site sees a Samsung TV (its TV pages, TV-only games such as
+// GTA VI; games need a controller). "pc": desktop Chrome (mouse and
+// keyboard play). The app page tells us which one the person picked.
+var UA = {
+  tv: 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 8.0) AppleWebKit/537.36 (KHTML, like Gecko) ' +
+    '108.0.5359.1/8.0 TV Safari/537.36 FC4A1DA2-711C-4E9C-BC7F-047AF8A672EA',
+  pc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ' +
+    'Chrome/108.0.0.0 Safari/537.36'
+};
+var mode = 'tv';
+var sendCdp = null;
+
+function setMode(m) {
+  if (!UA[m]) return;
+  mode = m;
+  if (sendCdp) sendCdp('Emulation.setUserAgentOverride', { userAgent: UA[mode] });
+}
+
 var state = 'idle';
 var lastError = '';
 var cdp = null;
@@ -141,6 +159,8 @@ function attach(port, attempt) {
     }
     ws.on('open', function () {
       cdp = ws;
+      sendCdp = send;
+      setMode(mode);
       send('Page.enable');
       // Drop the site's service worker and its cache: it would serve the
       // stylesheets from there, past the rewriting below.
@@ -173,7 +193,7 @@ function attach(port, attempt) {
       }
     });
     ws.on('close', function () {
-      if (cdp === ws) cdp = null;
+      if (cdp === ws) { cdp = null; sendCdp = null; }
       setState('idle');
     });
     ws.on('error', function (e) {
@@ -301,6 +321,8 @@ function serve() {
   http.createServer(function (req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Content-Type', 'application/json');
+    var m = /[?&]mode=(tv|pc)\b/.exec(req.url);
+    if (m && m[1] !== mode) setMode(m[1]);
     if (req.url.indexOf('/update/install') === 0) {
       updater.install(sdbShell);
       return res.end(JSON.stringify(updater.info));

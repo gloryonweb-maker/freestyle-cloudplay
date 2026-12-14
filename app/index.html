@@ -17,6 +17,8 @@
   .title { font-size: 44px; font-weight: bold; }
   .msg { font-size: 26px; opacity: 0.75; }
   .note { font-size: 22px; opacity: 0.6; max-width: 1200px; text-align: center; line-height: 1.5; }
+  .mode { font-size: 24px; padding: 14px 28px; border-radius: 14px; background: #262a52; cursor: pointer; }
+  .mode b { color: #9fe870; }
   .err { font-size: 24px; color: #ff9a9a; display: none; text-align: center; }
 </style>
 </head>
@@ -26,6 +28,7 @@
   <div class="title">CloudPlay</div>
   <div class="msg" id="msg">불러오는 중…</div>
   <div class="note" id="note"></div>
+  <div class="mode" id="mode"></div>
   <div class="err" id="err">연결이 안 돼요. 와이파이를 확인하고 앱을 다시 열어 주세요.</div>
 </div>
 <script>
@@ -36,11 +39,22 @@
   // Microsoft sign-in page from there.
   var TARGET_URL = 'https://play.xbox.com/ko-KR/play';
 
-  // Desktop Chrome UA. The site refuses the TV UA ("SMART-TV"), and the
-  // projector's engine is Chromium 108, so claim Chrome 108.
-  var DESKTOP_UA =
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
-    '(KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36';
+  // How the app introduces itself to the Xbox site.
+  // tv: as a Samsung TV. The site shows its TV pages and TV-only games such
+  //     as GTA VI; it asks for Chromium 108, which the helper makes up for.
+  //     Games need a controller.
+  // pc: as desktop Chrome. Games can also be played with mouse and keyboard.
+  var UA = {
+    tv: 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 8.0) AppleWebKit/537.36 (KHTML, like Gecko) ' +
+      '108.0.5359.1/8.0 TV Safari/537.36 FC4A1DA2-711C-4E9C-BC7F-047AF8A672EA',
+    pc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+      '(KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36'
+  };
+  var mode = 'tv';
+  try { if (localStorage.getItem('cp_mode') === 'pc') mode = 'pc'; } catch (e) {}
+  // The splash stays up at least this long, so the mode can be changed.
+  var MIN_SPLASH_MS = 2500;
+  var pageStart = Date.now();
 
   var SERVICE = 'http://127.0.0.1:8095';
   // How long to wait for the helper service before opening the site without it.
@@ -62,15 +76,42 @@
     }
   } catch (e) {}
 
-  // Back on the splash closes the app.
+  var modeEl = document.getElementById('mode');
+  function showMode() {
+    modeEl.innerHTML = mode === 'tv'
+      ? '<b>TV 모드</b> · 게임은 컨트롤러로 · OK를 누르면 PC 모드로 바꿔요'
+      : '<b>PC 모드</b> · 마우스·키보드로도 게임 · OK를 누르면 TV 모드로 바꿔요';
+  }
+  function applyUA(cb) {
+    try {
+      if (window.tizen && tizen.websetting) return tizen.websetting.setUserAgentString(UA[mode], cb, cb);
+    } catch (e) {}
+    if (cb) cb();
+  }
+  function toggleMode() {
+    mode = mode === 'tv' ? 'pc' : 'tv';
+    try { localStorage.setItem('cp_mode', mode); } catch (e) {}
+    showMode();
+    applyUA();
+    ask('/status', function () {});
+  }
+  showMode();
+  modeEl.addEventListener('click', toggleMode);
+
+  // Back on the splash closes the app; OK switches the mode.
   window.addEventListener('keydown', function (e) {
     if (e.keyCode === 10009) {
       try { tizen.application.getCurrentApplication().exit(); } catch (err) {}
+    } else if (e.keyCode === 13 && !gone) {
+      e.preventDefault();
+      toggleMode();
     }
   });
 
   function open() {
     if (gone) return;
+    var wait = MIN_SPLASH_MS - (Date.now() - pageStart);
+    if (wait > 0) return setTimeout(open, wait);
     if (!navigator.onLine) {
       msg.style.display = 'none';
       document.getElementById('err').style.display = 'block';
@@ -97,7 +138,7 @@
       cb(r);
     };
     x.onerror = x.ontimeout = function () { cb(null); };
-    x.open('GET', SERVICE + path);
+    x.open('GET', SERVICE + path + (path.indexOf('?') < 0 ? '?' : '&') + 'mode=' + mode);
     x.send();
   }
 
@@ -191,7 +232,7 @@
 
   try {
     if (window.tizen && tizen.websetting) {
-      tizen.websetting.setUserAgentString(DESKTOP_UA, begin, begin);
+      tizen.websetting.setUserAgentString(UA[mode], begin, begin);
     } else {
       begin();
     }

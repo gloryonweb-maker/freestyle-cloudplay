@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = 3;
+  var VERSION = 4;
   if (window.__cloudplay && window.__cloudplay.version >= VERSION) return;
   window.__cloudplay = { version: VERSION };
 
@@ -779,7 +779,12 @@
     }, 200);
   }
 
+  // In TV mode (the app claims to be a Samsung TV) the Xbox site has its
+  // own remote support: Back, arrows and OK. Leave its pages to it.
+  var siteHandlesRemote = /SMART-TV/.test(navigator.userAgent) && location.hostname === 'play.xbox.com';
+
   window.addEventListener('keydown', function (e) {
+    if (siteHandlesRemote) return;
     var k = e.keyCode;
     if (k === KEY.BACK) {
       e.preventDefault(); e.stopImmediatePropagation();
