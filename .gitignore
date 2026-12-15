@@ -1,3 +1,4 @@
 app/service/
 installer/node_modules/
 installer/dist/
+guide-images.js

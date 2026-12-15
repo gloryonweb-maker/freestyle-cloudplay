@@ -246,21 +246,53 @@ async function latestRelease() {
 
 // ---------- steps the person does ----------
 
+// The Freestyle remote has no number keys; developer mode is opened with
+// the number pad of the SmartThings phone app's remote. Show pictures.
+function openPictureGuide(pcIp) {
+  try {
+    var pics = require('./guide-images.js');
+    var fs = require('fs');
+    var path = require('path');
+    var img = function (f) { return 'data:image/jpeg;base64,' + pics[f]; };
+    var html = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>CloudPlay 설치 안내</title>' +
+      '<style>body{font-family:"Malgun Gothic",sans-serif;background:#14162e;color:#eee;margin:0;padding:32px;line-height:1.6}' +
+      'h1{font-size:28px}ol{font-size:20px;max-width:900px}li{margin:10px 0}.pics{display:flex;gap:24px;flex-wrap:wrap;margin:24px 0}' +
+      '.pics img{width:320px;border-radius:16px}.ip{font-size:40px;font-weight:bold;color:#9fe870;letter-spacing:2px}</style></head><body>' +
+      '<h1>프리스타일 개발자 모드 켜기</h1>' +
+      '<p>프리스타일 리모컨에는 숫자 버튼이 없어요. 휴대폰 <b>SmartThings 앱</b>의 리모컨을 써요.</p>' +
+      '<ol>' +
+      '<li>프리스타일 메인(홈) 화면에서 <b>[앱]</b> 화면으로 들어가요.</li>' +
+      '<li>앱 화면을 맨 아래까지 내려서 <b>[앱 설정]</b>을 골라요.</li>' +
+      '<li>앱 설정 화면이 떠 있는 상태에서, 휴대폰 SmartThings 앱의 프리스타일 리모컨으로 <b>123</b> 버튼을 누르고 나온 숫자판에서 <b>1 2 3 4 5</b> 를 차례로 눌러요.</li>' +
+      '<li>개발자 모드 창이 뜨면 <b>켜기(On)</b>를 골라요.</li>' +
+      '<li><b>Host PC IP</b> 칸에 아래 숫자를 넣어요. (SmartThings 숫자판으로 넣으면 편해요)<div class="ip">' + pcIp + '</div></li>' +
+      '<li><b>확인</b>을 누르고 프리스타일을 재부팅해요. 설치 프로그램이 알아서 이어서 설치해요.</li>' +
+      '</ol><div class="pics"><img src="' + img('step1-123.jpg') + '"><img src="' + img('step2-12345.jpg') + '"></div>' +
+      '</body></html>';
+    var file = path.join(require('os').tmpdir(), 'CloudPlay-설치안내.html');
+    fs.writeFileSync(file, html);
+    require('child_process').exec('start "" "' + file + '"');
+  } catch (e) {}
+}
+
 function devModeGuide(pcIp) {
   line();
-  say('프리스타일에서 개발자 모드를 켜 주세요. 리모컨만으로 할 수 있어요.');
+  say('프리스타일에서 개발자 모드를 켜 주세요. (그림 안내 창도 열어 둘게요)');
+  say('프리스타일 리모컨에는 숫자 버튼이 없어서, 휴대폰 SmartThings 앱의 리모컨을 써요.');
   say();
-  say(' 1. 홈 화면에서 [앱]으로 들어가요.');
-  say(' 2. 리모컨의 숫자 버튼(123 또는 색상 버튼)을 눌러 화면에 숫자판을 띄워요.');
-  say('    숫자판으로 1 2 3 4 5 를 차례로 눌러요.');
-  say('    (리모컨이 불편하면 휴대폰 SmartThings 앱의 리모컨 숫자판을 써도 돼요)');
-  say(' 3. 개발자 모드 창이 뜨면 [켜기(On)]를 골라요.');
-  say(' 4. Host PC IP 칸을 고르고 화면 키보드로 아래 숫자를 넣어요.');
+  say(' 1. 프리스타일 메인(홈) 화면에서 [앱] 화면으로 들어가요.');
+  say(' 2. 앱 화면을 맨 아래까지 내려서 [앱 설정]을 골라요.');
+  say(' 3. 앱 설정 화면에서, 휴대폰 SmartThings 앱의 프리스타일 리모컨으로');
+  say('    [123] 버튼을 누르고, 나온 숫자판에서 1 2 3 4 5 를 차례로 눌러요.');
+  say(' 4. 개발자 모드 창이 뜨면 [켜기(On)]를 골라요.');
+  say(' 5. Host PC IP 칸에 아래 숫자를 넣어요.');
   say();
   say('        ' + pcIp);
   say();
-  say(' 5. [확인]을 누르고, 프리스타일 전원을 껐다 켜요(재부팅).');
+  say(' 6. [확인]을 누르고, 프리스타일 전원을 껐다 켜요(재부팅).');
+  say('    다시 켜지면 이 프로그램이 프리스타일에 연결해서 알아서 설치해요.');
   line();
+  openPictureGuide(pcIp);
 }
 
 function finalGuide() {
@@ -268,7 +300,7 @@ function finalGuide() {
   say('설치 완료! 마지막으로 한 번만 더 설정해 주세요.');
   say('(이걸 해야 리모컨 이동, 뒤로가기, 자동 업데이트가 작동해요)');
   say();
-  say(' 1. 다시 [앱] 화면에서 숫자판으로 1 2 3 4 5 를 눌러요.');
+  say(' 1. 다시 메인 화면 → [앱] → 맨 아래 [앱 설정]에서 SmartThings 리모컨의 [123] → 1 2 3 4 5 를 눌러요.');
   say(' 2. 개발자 모드는 [켜기] 그대로 두고, Host PC IP를 아래로 바꿔요.');
   say();
   say('        127.0.0.1');

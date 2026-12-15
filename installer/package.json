@@ -5,7 +5,7 @@
   "description": "Windows installer for CloudPlay on the 1st-gen Freestyle.",
   "main": "install.js",
   "scripts": {
-    "bundle": "ncc build install.js -o dist --minify"
+    "bundle": "node make-guide.js && ncc build install.js -o dist --minify"
   },
   "dependencies": {
     "adbhost": "0.0.2"
