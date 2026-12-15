@@ -1,0 +1,17 @@
+{
+  "name": "cloudplay-installer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Windows installer for CloudPlay on the 1st-gen Freestyle.",
+  "main": "install.js",
+  "scripts": {
+    "bundle": "ncc build install.js -o dist --minify"
+  },
+  "dependencies": {
+    "adbhost": "0.0.2"
+  },
+  "devDependencies": {
+    "@vercel/ncc": "^0.38.3",
+    "postject": "^1.0.0-alpha.6"
+  }
+}

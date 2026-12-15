@@ -6,6 +6,7 @@ on:
     paths:
       - 'app/**'
       - 'service-src/**'
+      - 'installer/**'
       - '.github/workflows/build-app.yml'
   workflow_dispatch:
 
@@ -144,3 +145,29 @@ jobs:
           prerelease: true
           make_latest: false
           body_path: log.md
+
+  # Windows installer for other Freestyle owners, attached to the same release.
+  installer:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build CloudPlay-Installer.exe
+        working-directory: installer
+        shell: bash
+        run: |
+          npm ci
+          npm run bundle
+          node --experimental-sea-config sea-config.json
+          cp "$(node -p process.execPath)" dist/CloudPlay-Installer.exe
+          npx postject dist/CloudPlay-Installer.exe NODE_SEA_BLOB dist/sea-prep.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
+          ls -la dist
+      - name: Add to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          make_latest: true
+          files: installer/dist/CloudPlay-Installer.exe
