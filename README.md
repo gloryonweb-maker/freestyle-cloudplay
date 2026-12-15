@@ -52,5 +52,5 @@
 - `app/` : 전용 앱 (config.xml, index.html, icon.png). 빌드할 때 `app/service/`에 도우미 서비스가 들어가요.
 - `service-src/` : 도우미 서비스. 사이트 화면을 TV용으로 맞추고, 리모컨·업데이트를 처리해요.
 - `installer/` : 윈도우 설치 프로그램 (`CloudPlay-Installer.exe`).
-- `.github/workflows/build-app.yml` : main에 올라가면 앱과 설치 프로그램을 빌드해서 릴리스(v1.0.<빌드번호>)에 올려요.
+- `.github/workflows/build-app.yml` : main에 올라가면 앱과 설치 프로그램을 빌드해서 릴리스(v1.1.x)에 올려요.
 - `package.json`, `userScript.js` : 처음에 만든 TizenBrew 모듈 버전 (지금은 안 써요).

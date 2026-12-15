@@ -193,6 +193,19 @@ function downlevelDeclarations(body) {
       .replace(/(^|[;{\s])inset-block-start\s*:/g, '$1top:')
       .replace(/(^|[;{\s])inset-block-end\s*:/g, '$1bottom:');
   }
+  // Container query units (Chromium 105). Without them the TV pages' tile
+  // widths are invalid and the tiles blow up to full screen. The screen is
+  // the nearest stand-in for the container: most rows span it.
+  if (/\dcq(?:w|h|i|b|min|max)\b/.test(out)) {
+    out = out.replace(/(\d)cq(w|h|i|b|min|max)\b/g, function (all, d, u) {
+      return d + ({ w: 'vw', h: 'vh', i: 'vw', b: 'vh', min: 'vmin', max: 'vmax' })[u];
+    });
+  }
+  // overflow: clip (Chromium 90). The TV rows bleed past the screen edge
+  // and rely on it; without it the whole page zooms out a little.
+  if (/overflow(?:-[xy])?\s*:\s*clip/.test(out)) {
+    out = out.replace(/(overflow(?:-[xy])?\s*:\s*)clip\b/g, '$1hidden');
+  }
   if (/\d(dv|sv|lv)[hw]\b/.test(out)) {
     out = out.replace(/(\d)(?:dv|sv|lv)(h|w)\b/g, '$1v$2');
   }
@@ -236,6 +249,10 @@ function downlevel(css) {
       } else if (/^\s*@/.test(prelude)) {
         var p = prelude;
         if (/^\s*@(media|container)\b/i.test(p)) p = downlevelQuery(p);
+        // Container queries (Chromium 105) are dropped whole on this engine,
+        // and the TV pages size their rows with them. Rows span the screen,
+        // so ask the screen instead.
+        p = p.replace(/^(\s*)@container(?:\s+(?!not\b|and\b|or\b)[a-zA-Z_][\w-]*)?\s*(?=\(|not\b)/i, '$1@media ');
         out += p + '{';
         // @font-face, @page and friends hold declarations; group rules hold rules.
         stack.push(/^\s*@(media|supports|container|document|layer)\b/i.test(prelude) ? 'at' : 'rule');

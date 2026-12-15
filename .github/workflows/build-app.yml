@@ -86,10 +86,11 @@ jobs:
           npm run build
           ls -la ../app/service
 
-      - name: Set app version (1.0.<build number>)
+      - name: Set app version (1.1.<build number - 11>)
         run: |
           exec > >(tee -a "${GITHUB_WORKSPACE}/build.log") 2>&1
-          VER="1.0.${GITHUB_RUN_NUMBER}"
+          # 1.1.0 was build 11; keep counting from there.
+          VER="1.1.$((GITHUB_RUN_NUMBER - 11))"
           echo "APP_VER=${VER}" >> "$GITHUB_ENV"
           sed -i "s/ version=\"[0-9.]*\" viewmodes/ version=\"${VER}\" viewmodes/" app/config.xml
           grep -o 'version="[0-9.]*" viewmodes' app/config.xml
@@ -165,9 +166,10 @@ jobs:
           cp "$(node -p process.execPath)" dist/CloudPlay-Installer.exe
           npx postject dist/CloudPlay-Installer.exe NODE_SEA_BLOB dist/sea-prep.blob --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
           ls -la dist
+          echo "APP_VER=1.1.$((GITHUB_RUN_NUMBER - 11))" >> "$GITHUB_ENV"
       - name: Add to the release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
+          tag_name: v${{ env.APP_VER }}
           make_latest: true
           files: installer/dist/CloudPlay-Installer.exe

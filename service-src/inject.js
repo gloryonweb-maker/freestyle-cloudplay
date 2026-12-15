@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = 5;
+  var VERSION = 6;
   if (window.__cloudplay && window.__cloudplay.version >= VERSION) return;
   window.__cloudplay = { version: VERSION };
 
@@ -462,6 +462,14 @@
       if (!r) return;
       var w = el.offsetWidth, h = el.offsetHeight;
       var mine = sized && sized.get(el);
+      // A Tailwind height (h-[...], h-12...) means the height is given and
+      // the width follows from it (the TV pages' game rows).
+      if (h > 0 && (mine === 'w' || (!mine && /(^|\s)h-(?!full\b|auto\b)\S/.test(String(el.className))))) {
+        var nw = Math.round(h * r * 100) / 100;
+        if (Math.abs(nw - w) > 0.5) el.style.width = nw + 'px';
+        sized && sized.set(el, 'w');
+        return;
+      }
       if (w > 0 && (!h || mine === 'h')) {
         var nh = Math.round(w / r * 100) / 100;
         if (Math.abs(nh - h) > 0.5) el.style.height = nh + 'px';
