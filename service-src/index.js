@@ -35,8 +35,9 @@ var PORT = 8095;
 var HOST = process.env.CLOUDPLAY_TV_HOST || '127.0.0.1';
 
 // "tv": the site sees a Samsung TV (its TV pages, TV-only games such as
-// GTA VI; games need a controller). "pc": desktop Chrome (mouse and
-// keyboard play). The app page tells us which one the person picked.
+// GTA VI; games need a controller). "pc": desktop Chrome, used only when
+// the site turns the TV mode away (inject.js then opens /fallback); it
+// lasts until the projector restarts, so TV mode gets tried again then.
 var UA = {
   tv: 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 8.0) AppleWebKit/537.36 (KHTML, like Gecko) ' +
     '108.0.5359.1/8.0 TV Safari/537.36 FC4A1DA2-711C-4E9C-BC7F-047AF8A672EA',
@@ -321,8 +322,14 @@ function serve() {
   http.createServer(function (req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Content-Type', 'application/json');
-    var m = /[?&]mode=(tv|pc)\b/.exec(req.url);
-    if (m && m[1] !== mode) setMode(m[1]);
+    if (req.url.indexOf('/fallback') === 0) {
+      console.log('[cloudplay] TV mode refused by the site, switching to PC mode');
+      setMode('pc');
+      var to = decodeURIComponent((/[?&]to=([^&]*)/.exec(req.url) || [])[1] || '');
+      if (!/^https:\/\/play\.xbox\.com\//.test(to)) to = 'https://play.xbox.com/';
+      res.writeHead(302, { Location: to });
+      return res.end();
+    }
     if (req.url.indexOf('/update/install') === 0) {
       updater.install(sdbShell);
       return res.end(JSON.stringify(updater.info));

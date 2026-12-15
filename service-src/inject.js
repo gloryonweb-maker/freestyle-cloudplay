@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = 4;
+  var VERSION = 5;
   if (window.__cloudplay && window.__cloudplay.version >= VERSION) return;
   window.__cloudplay = { version: VERSION };
 
@@ -570,6 +570,10 @@
 
   // ---------- toast ----------
   var toastTimer = null;
+  // Korean for a Korean TV, English otherwise.
+  var KO = /^ko/i.test(navigator.language || '');
+  function T(ko, en) { return KO ? ko : en; }
+
   function toast(text, ms) {
     var t = document.getElementById('cp-toast');
     if (!t) {
@@ -633,7 +637,7 @@
         history.back();
       } else {
         lastBack = now;
-        toast('한 번 더 누르면 게임에서 나가요');
+        toast(T('한 번 더 누르면 게임에서 나가요', 'Press Back again to leave the game'));
       }
       return;
     }
@@ -645,7 +649,7 @@
     if (history.length > 1) {
       history.back();
     } else {
-      toast('처음 화면이에요. 나가려면 홈 버튼을 눌러 주세요');
+      toast(T('처음 화면이에요. 나가려면 홈 버튼을 눌러 주세요', 'This is the first page. Press Home to leave'));
     }
   }
 
@@ -817,6 +821,24 @@
     if (current) { current.classList.remove('cp-focus'); current = null; }
   }, true);
 
+  // ---------- TV mode turned away ----------
+  // If the site stops accepting the app as a Samsung TV, it shows its
+  // "Update required" page. Then ask the helper for PC mode, which reloads
+  // this page as desktop Chrome.
+  (function () {
+    if (!siteHandlesRemote) return;
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries += 1;
+      if (tries > 45) return clearInterval(timer);
+      var text = document.body ? document.body.innerText.slice(0, 400) : '';
+      if (/\uc5c5\ub370\uc774\ud2b8\s*\ud544\uc694|Update required|Update needed/i.test(text) && !document.querySelector('a[href*="/products/"]')) {
+        clearInterval(timer);
+        location.href = 'http://127.0.0.1:8095/fallback?to=' + encodeURIComponent(location.href);
+      }
+    }, 2000);
+  })();
+
   // ---------- sign in first ----------
   // On the cloud gaming home, if nobody is signed in, open the Microsoft
   // sign-in page once per app session (the person asked for sign-in first).
@@ -836,7 +858,7 @@
         if (r.width < 4 || r.top > 150) continue;
         clearInterval(timer);
         try { sessionStorage.setItem('cp_signin_opened', '1'); } catch (e) {}
-        toast('Xbox 로그인 화면을 여는 중…');
+        toast(T('Xbox 로그인 화면을 여는 중…', 'Opening the Xbox sign-in…'));
         b.click();
         return;
       }

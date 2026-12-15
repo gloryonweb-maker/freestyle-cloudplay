@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=1920, height=1080">
@@ -17,8 +17,6 @@
   .title { font-size: 44px; font-weight: bold; }
   .msg { font-size: 26px; opacity: 0.75; }
   .note { font-size: 22px; opacity: 0.6; max-width: 1200px; text-align: center; line-height: 1.5; }
-  .mode { font-size: 24px; padding: 14px 28px; border-radius: 14px; background: #262a52; cursor: pointer; }
-  .mode b { color: #9fe870; }
   .err { font-size: 24px; color: #ff9a9a; display: none; text-align: center; }
 </style>
 </head>
@@ -28,33 +26,26 @@
   <div class="title">CloudPlay</div>
   <div class="msg" id="msg">불러오는 중…</div>
   <div class="note" id="note"></div>
-  <div class="mode" id="mode"></div>
   <div class="err" id="err">연결이 안 돼요. 와이파이를 확인하고 앱을 다시 열어 주세요.</div>
 </div>
 <script>
 (function () {
   'use strict';
 
+  // The TV's language, for the Xbox site's address and this page's text.
+  var LANG = String(navigator.language || 'ko-KR').replace('_', '-');
+  if (!/-/.test(LANG)) LANG = { ko: 'ko-KR', en: 'en-US', ja: 'ja-JP', zh: 'zh-CN' }[LANG] || LANG;
+  var KO = /^ko/i.test(LANG);
+  function T(ko, en) { return KO ? ko : en; }
+
   // Cloud gaming home. When nobody is signed in, the helper opens the
   // Microsoft sign-in page from there.
-  var TARGET_URL = 'https://play.xbox.com/ko-KR/play';
+  var TARGET_URL = 'https://play.xbox.com/' + LANG + '/play';
 
-  // How the app introduces itself to the Xbox site.
-  // tv: as a Samsung TV. The site shows its TV pages and TV-only games such
-  //     as GTA VI; it asks for Chromium 108, which the helper makes up for.
-  //     Games need a controller.
-  // pc: as desktop Chrome. Games can also be played with mouse and keyboard.
-  var UA = {
-    tv: 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 8.0) AppleWebKit/537.36 (KHTML, like Gecko) ' +
-      '108.0.5359.1/8.0 TV Safari/537.36 FC4A1DA2-711C-4E9C-BC7F-047AF8A672EA',
-    pc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
-      '(KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36'
-  };
-  var mode = 'tv';
-  try { if (localStorage.getItem('cp_mode') === 'pc') mode = 'pc'; } catch (e) {}
-  // The splash stays up at least this long, so the mode can be changed.
-  var MIN_SPLASH_MS = 2500;
-  var pageStart = Date.now();
+  // Without the helper the site gets desktop Chrome. With it, the helper
+  // presents the app as a Samsung TV (see service-src/index.js).
+  var PC_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+    '(KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36';
 
   var SERVICE = 'http://127.0.0.1:8095';
   // How long to wait for the helper service before opening the site without it.
@@ -76,42 +67,19 @@
     }
   } catch (e) {}
 
-  var modeEl = document.getElementById('mode');
-  function showMode() {
-    modeEl.innerHTML = mode === 'tv'
-      ? '<b>TV 모드</b> · 게임은 컨트롤러로 · OK를 누르면 PC 모드로 바꿔요'
-      : '<b>PC 모드</b> · 마우스·키보드로도 게임 · OK를 누르면 TV 모드로 바꿔요';
-  }
-  function applyUA(cb) {
-    try {
-      if (window.tizen && tizen.websetting) return tizen.websetting.setUserAgentString(UA[mode], cb, cb);
-    } catch (e) {}
-    if (cb) cb();
-  }
-  function toggleMode() {
-    mode = mode === 'tv' ? 'pc' : 'tv';
-    try { localStorage.setItem('cp_mode', mode); } catch (e) {}
-    showMode();
-    applyUA();
-    ask('/status', function () {});
-  }
-  showMode();
-  modeEl.addEventListener('click', toggleMode);
+  document.getElementById('msg').textContent = T('불러오는 중…', 'Loading…');
+  document.getElementById('err').textContent =
+    T('연결이 안 돼요. 와이파이를 확인하고 앱을 다시 열어 주세요.', 'No connection. Check the Wi-Fi and open the app again.');
 
-  // Back on the splash closes the app; OK switches the mode.
+  // Back on the splash closes the app.
   window.addEventListener('keydown', function (e) {
     if (e.keyCode === 10009) {
       try { tizen.application.getCurrentApplication().exit(); } catch (err) {}
-    } else if (e.keyCode === 13 && !gone) {
-      e.preventDefault();
-      toggleMode();
     }
   });
 
   function open() {
     if (gone) return;
-    var wait = MIN_SPLASH_MS - (Date.now() - pageStart);
-    if (wait > 0) return setTimeout(open, wait);
     if (!navigator.onLine) {
       msg.style.display = 'none';
       document.getElementById('err').style.display = 'block';
@@ -123,8 +91,8 @@
 
   function openWithoutHelper(reason) {
     if (gone) return;
-    msg.textContent = '도우미 없이 열어요';
-    note.textContent = '리모컨 이동·뒤로가기를 쓰려면 개발자 모드의 Host PC IP를 127.0.0.1로 바꾸고 재부팅해 주세요.' +
+    msg.textContent = T('도우미 없이 열어요', 'Opening without the helper');
+    note.textContent = T('리모컨 이동·뒤로가기를 쓰려면 개발자 모드의 Host PC IP를 127.0.0.1로 바꾸고 재부팅해 주세요.', 'For remote control and Back, set Host PC IP to 127.0.0.1 in developer mode and restart.') +
       (reason ? ' (' + reason + ')' : '');
     setTimeout(open, 4000);
   }
@@ -138,7 +106,7 @@
       cb(r);
     };
     x.onerror = x.ontimeout = function () { cb(null); };
-    x.open('GET', SERVICE + path + (path.indexOf('?') < 0 ? '?' : '&') + 'mode=' + mode);
+    x.open('GET', SERVICE + path);
     x.send();
   }
 
@@ -171,14 +139,14 @@
     }, 4000);
   }
   function runUpdate(version) {
-    msg.textContent = '새 버전 ' + version + ' 설치 중…';
-    note.textContent = '1~2분 걸려요. 앱이 꺼지면 다시 켜 주세요.';
+    msg.textContent = T('새 버전 ' + version + ' 설치 중…', 'Installing version ' + version + '…');
+    note.textContent = T('1~2분 걸려요. 앱이 꺼지면 다시 켜 주세요.', 'This takes a minute or two. Open the app again when it closes.');
     ask('/update/install', function () {});
     (function watch() {
       setTimeout(function () {
         ask('/update?have=' + appVersion(), function (u) {
           if (u && u.state === 'failed') {
-            note.textContent = '업데이트를 못 했어요. 지금 버전으로 열어요. (' + u.error + ')';
+            note.textContent = T('업데이트를 못 했어요. 지금 버전으로 열어요. (', 'Could not update; opening this version. (') + u.error + ')';
             started = Date.now();
             return setTimeout(poll, 2000);
           }
@@ -190,7 +158,7 @@
 
   function poll() {
     if (gone) return;
-    if (Date.now() - started > HELPER_WAIT_MS) return openWithoutHelper('시간 초과');
+    if (Date.now() - started > HELPER_WAIT_MS) return openWithoutHelper(T('시간 초과', 'timed out'));
     ask('/status', function (r) {
       if (gone) return;
       if (!r) {
@@ -203,7 +171,7 @@
         return checkUpdate();
       }
       if (r.state === 'ready') {
-        msg.textContent = 'Xbox로 이동 중…';
+        msg.textContent = T('Xbox로 이동 중…', 'Opening Xbox…');
         return open();
       }
       if (r.state === 'failed') return openWithoutHelper(r.error);
@@ -211,7 +179,7 @@
         // This restarts the app with the helper attached; the new instance
         // of this page then finds the service "ready".
         askedStart = true;
-        msg.textContent = '준비 중…';
+        msg.textContent = T('준비 중…', 'Getting ready…');
         // The service reopens the app with the helper attached; close this
         // copy so it can.
         ask('/start', function () {
@@ -232,7 +200,7 @@
 
   try {
     if (window.tizen && tizen.websetting) {
-      tizen.websetting.setUserAgentString(UA[mode], begin, begin);
+      tizen.websetting.setUserAgentString(PC_UA, begin, begin);
     } else {
       begin();
     }

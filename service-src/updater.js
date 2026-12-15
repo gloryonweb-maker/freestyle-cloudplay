@@ -14,7 +14,8 @@ var REPO = 'gloryonweb-maker/freestyle-cloudplay';
 var PKG_ID = 'FrstyCloud';
 var DIR = '/home/owner/share/tmp/sdk_tools';
 var FILE = DIR + '/package.wgt';
-var CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+// The service lives as long as the projector is on, so look again now and then.
+var CHECK_EVERY_MS = 20 * 60 * 1000;
 
 // state: idle | checking | none | available | downloading | installing | failed
 var info = { state: 'idle', latest: '', error: '' };
