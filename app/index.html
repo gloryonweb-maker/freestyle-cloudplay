@@ -42,10 +42,9 @@
   // Microsoft sign-in page from there.
   var TARGET_URL = 'https://play.xbox.com/' + LANG + '/play';
 
-  // Without the helper the site gets desktop Chrome. With it, the helper
-  // presents the app as a Samsung TV (see service-src/index.js).
-  var PC_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
-    '(KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36';
+  // The site sees a Samsung TV (the helper sets the same string over CDP).
+  var TV_UA = 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 8.0) AppleWebKit/537.36 (KHTML, like Gecko) ' +
+    '108.0.5359.1/8.0 TV Safari/537.36 FC4A1DA2-711C-4E9C-BC7F-047AF8A672EA';
 
   var SERVICE = 'http://127.0.0.1:8095';
   // How long to wait for the helper service before opening the site without it.
@@ -200,7 +199,7 @@
 
   try {
     if (window.tizen && tizen.websetting) {
-      tizen.websetting.setUserAgentString(PC_UA, begin, begin);
+      tizen.websetting.setUserAgentString(TV_UA, begin, begin);
     } else {
       begin();
     }

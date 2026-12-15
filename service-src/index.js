@@ -34,24 +34,9 @@ var PORT = 8095;
 // Only for testing from a PC; on the projector both stay 127.0.0.1.
 var HOST = process.env.CLOUDPLAY_TV_HOST || '127.0.0.1';
 
-// "tv": the site sees a Samsung TV (its TV pages, TV-only games such as
-// GTA VI; games need a controller). "pc": desktop Chrome, used only when
-// the site turns the TV mode away (inject.js then opens /fallback); it
-// lasts until the projector restarts, so TV mode gets tried again then.
-var UA = {
-  tv: 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 8.0) AppleWebKit/537.36 (KHTML, like Gecko) ' +
-    '108.0.5359.1/8.0 TV Safari/537.36 FC4A1DA2-711C-4E9C-BC7F-047AF8A672EA',
-  pc: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ' +
-    'Chrome/108.0.0.0 Safari/537.36'
-};
-var mode = 'tv';
-var sendCdp = null;
-
-function setMode(m) {
-  if (!UA[m]) return;
-  mode = m;
-  if (sendCdp) sendCdp('Emulation.setUserAgentOverride', { userAgent: UA[mode] });
-}
+// The site sees a Samsung TV: its TV pages and TV-only games such as GTA VI.
+var TV_UA = 'Mozilla/5.0 (SMART-TV; LINUX; Tizen 8.0) AppleWebKit/537.36 (KHTML, like Gecko) ' +
+  '108.0.5359.1/8.0 TV Safari/537.36 FC4A1DA2-711C-4E9C-BC7F-047AF8A672EA';
 
 var state = 'idle';
 var lastError = '';
@@ -160,8 +145,7 @@ function attach(port, attempt) {
     }
     ws.on('open', function () {
       cdp = ws;
-      sendCdp = send;
-      setMode(mode);
+      send('Emulation.setUserAgentOverride', { userAgent: TV_UA });
       send('Page.enable');
       // Drop the site's service worker and its cache: it would serve the
       // stylesheets from there, past the rewriting below.
@@ -194,7 +178,7 @@ function attach(port, attempt) {
       }
     });
     ws.on('close', function () {
-      if (cdp === ws) { cdp = null; sendCdp = null; }
+      if (cdp === ws) { cdp = null; }
       setState('idle');
     });
     ws.on('error', function (e) {
@@ -322,14 +306,6 @@ function serve() {
   http.createServer(function (req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Content-Type', 'application/json');
-    if (req.url.indexOf('/fallback') === 0) {
-      console.log('[cloudplay] TV mode refused by the site, switching to PC mode');
-      setMode('pc');
-      var to = decodeURIComponent((/[?&]to=([^&]*)/.exec(req.url) || [])[1] || '');
-      if (!/^https:\/\/play\.xbox\.com\//.test(to)) to = 'https://play.xbox.com/';
-      res.writeHead(302, { Location: to });
-      return res.end();
-    }
     if (req.url.indexOf('/update/install') === 0) {
       updater.install(sdbShell);
       return res.end(JSON.stringify(updater.info));

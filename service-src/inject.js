@@ -829,24 +829,6 @@
     if (current) { current.classList.remove('cp-focus'); current = null; }
   }, true);
 
-  // ---------- TV mode turned away ----------
-  // If the site stops accepting the app as a Samsung TV, it shows its
-  // "Update required" page. Then ask the helper for PC mode, which reloads
-  // this page as desktop Chrome.
-  (function () {
-    if (!siteHandlesRemote) return;
-    var tries = 0;
-    var timer = setInterval(function () {
-      tries += 1;
-      if (tries > 45) return clearInterval(timer);
-      var text = document.body ? document.body.innerText.slice(0, 400) : '';
-      if (/\uc5c5\ub370\uc774\ud2b8\s*\ud544\uc694|Update required|Update needed/i.test(text) && !document.querySelector('a[href*="/products/"]')) {
-        clearInterval(timer);
-        location.href = 'http://127.0.0.1:8095/fallback?to=' + encodeURIComponent(location.href);
-      }
-    }, 2000);
-  })();
-
   // ---------- sign in first ----------
   // On the cloud gaming home, if nobody is signed in, open the Microsoft
   // sign-in page once per app session (the person asked for sign-in first).
