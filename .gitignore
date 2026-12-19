@@ -2,3 +2,7 @@ app/service/
 installer/node_modules/
 installer/dist/
 guide-images.js
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
