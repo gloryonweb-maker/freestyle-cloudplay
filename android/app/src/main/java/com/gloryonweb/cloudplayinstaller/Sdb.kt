@@ -28,6 +28,8 @@ class Sdb private constructor(private val socket: Socket) {
         val opened = CountDownLatch(1)
         val closed = CountDownLatch(1)
         val data = StringBuilder()
+        val raw = java.io.ByteArrayOutputStream()
+        val gotData = CountDownLatch(1)
         var onData: ((String) -> Unit)? = null
     }
 
@@ -110,6 +112,8 @@ class Sdb private constructor(private val socket: Socket) {
                                 st.remoteId = p.arg1
                                 st.opened.countDown()
                             }
+                            synchronized(st.raw) { st.raw.write(p.data) }
+                            st.gotData.countDown()
                             val text = String(p.data, Charsets.UTF_8)
                             synchronized(st.data) { st.data.append(text) }
                             st.onData?.invoke(text)
@@ -121,13 +125,14 @@ class Sdb private constructor(private val socket: Socket) {
                         }
                         CLSE -> {
                             st.opened.countDown()
+                            st.gotData.countDown()
                             st.closed.countDown()
                             streams.remove(p.arg2)
                         }
                     }
                 }
             } catch (_: Exception) {
-                streams.values.forEach { it.opened.countDown(); it.closed.countDown() }
+                streams.values.forEach { it.opened.countDown(); it.gotData.countDown(); it.closed.countDown() }
             }
         }.apply { isDaemon = true }.start()
     }
@@ -178,6 +183,20 @@ class Sdb private constructor(private val socket: Socket) {
         write(OPEN, st.localId, 0, cstr("shell:0 $command"))
         st.closed.await(timeoutMs, TimeUnit.MILLISECONDS)
         return synchronized(st.data) { st.data.toString() }
+    }
+
+    /**
+     * The TV's Tizen version (like "6.5"), read the way TizenBrew Installer does:
+     * the "sysinfo:" service answers with fixed 64-byte fields, the 4th is the
+     * platform version. Returns null when the TV does not say.
+     */
+    fun platformVersion(): String? {
+        val st = open("sysinfo:")
+        st.gotData.await(5, TimeUnit.SECONDS)
+        val bytes = synchronized(st.raw) { st.raw.toByteArray() }
+        if (bytes.size < 64 * 4) return null
+        val v = String(bytes, 64 * 3, 64, Charsets.US_ASCII).replace("\u0000", "").trim()
+        return v.ifEmpty { null }
     }
 
     fun close() {

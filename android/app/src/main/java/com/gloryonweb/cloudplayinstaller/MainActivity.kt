@@ -79,7 +79,7 @@ class MainActivity : Activity() {
         setContentView(scroll)
 
         root.addView(text("CloudPlay 설치", 28f, TEXT, bold = true))
-        root.addView(text("더 프리스타일 1세대에 CloudPlay를 설치해요. 이 폰과 프리스타일이 같은 와이파이에 있어야 해요.", 15f, DIM).apply {
+        root.addView(text("더 프리스타일 1세대와 삼성 스마트 TV(대략 2017~2022년 모델)에 CloudPlay를 설치해요. 이 폰과 TV가 같은 와이파이에 있어야 해요.", 15f, DIM).apply {
             setPadding(0, dp(6), 0, dp(16))
         })
 
@@ -88,12 +88,12 @@ class MainActivity : Activity() {
         ipCard.addView(text("이 폰의 IP", 15f, DIM))
         phoneIpView = text("확인 중…", 34f, GREEN, bold = true)
         ipCard.addView(phoneIpView)
-        ipCard.addView(text("프리스타일 개발자 모드의 Host PC IP에 넣을 숫자예요.", 14f, DIM))
+        ipCard.addView(text("TV 개발자 모드의 Host PC IP에 넣을 숫자예요.", 14f, DIM))
         root.addView(ipCard)
 
         // 2. projector
         val tvCard = card()
-        tvCard.addView(text("프리스타일 IP", 15f, DIM))
+        tvCard.addView(text("프리스타일 / TV IP", 15f, DIM))
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         tvIpInput = EditText(this).apply {
             hint = "비워 두면 자동으로 찾아요"
@@ -125,20 +125,20 @@ class MainActivity : Activity() {
 
         // developer mode guide (shown when the projector does not answer yet)
         guidePanel = card().apply { visibility = View.GONE }
-        guidePanel.addView(text("프리스타일에서 개발자 모드를 켜 주세요", 20f, TEXT, bold = true))
+        guidePanel.addView(text("TV에서 개발자 모드를 켜 주세요", 20f, TEXT, bold = true))
         guidePanel.addView(text(
-            "프리스타일 리모컨에는 숫자 버튼이 없어서 SmartThings 앱의 리모컨을 써요. " +
+            "프리스타일처럼 리모컨에 숫자 버튼이 없으면 SmartThings 앱의 리모컨을 써요. 숫자 버튼이 있는 리모컨이면 그걸로 눌러도 돼요. " +
             "이 앱은 켜 둔 채로 SmartThings 앱으로 왔다 갔다 하면 돼요.", 14f, DIM).apply { setPadding(0, dp(6), 0, dp(10)) })
         guidePanel.addView(text(
-            "1. 프리스타일 메인(홈) 화면에서 [앱] 화면으로 들어가요.\n" +
+            "1. TV 메인(홈) 화면에서 [앱] 화면으로 들어가요.\n" +
             "2. 앱 화면을 맨 아래까지 내려서 [앱 설정]을 골라요.\n" +
-            "3. SmartThings 앱의 프리스타일 리모컨에서 [123] 버튼을 누르고, 숫자판에서 1 2 3 4 5 를 차례로 눌러요.\n" +
+            "3. 리모컨으로 1 2 3 4 5 를 차례로 눌러요. (SmartThings 리모컨은 [123] 버튼을 누르면 숫자판이 나와요)\n" +
             "4. 개발자 모드 창에서 [켜기(On)]를 골라요.\n" +
             "5. Host PC IP 칸에 아래 숫자를 넣어요.", 16f, TEXT).apply { setLineSpacing(0f, 1.25f) })
         guideIpView = text("", 34f, GREEN, bold = true).apply { setPadding(0, dp(8), 0, dp(8)); gravity = Gravity.CENTER }
         guidePanel.addView(guideIpView)
         guidePanel.addView(text(
-            "6. [확인]을 누르고 프리스타일 전원을 껐다 켜요(재부팅).\n" +
+            "6. [확인]을 누르고 TV 전원을 껐다 켜요(재부팅).\n" +
             "다시 켜지면 이 앱이 알아서 연결해서 설치를 이어 가요.", 16f, TEXT).apply { setLineSpacing(0f, 1.25f) })
         guidePanel.addView(image(R.drawable.guide_step1))
         guidePanel.addView(image(R.drawable.guide_step2))
@@ -149,11 +149,11 @@ class MainActivity : Activity() {
         finalPanel.addView(text("설치 완료! 마지막으로 한 번만 더", 20f, GREEN, bold = true))
         finalPanel.addView(text("이걸 해야 리모컨 이동, 뒤로가기, 자동 업데이트가 작동해요.", 14f, DIM).apply { setPadding(0, dp(6), 0, dp(10)) })
         finalPanel.addView(text(
-            "1. 다시 메인 화면 → [앱] → 맨 아래 [앱 설정]에서 SmartThings 리모컨의 [123] → 1 2 3 4 5\n" +
+            "1. 다시 메인 화면 → [앱] → 맨 아래 [앱 설정]에서 리모컨으로 1 2 3 4 5\n" +
             "2. 개발자 모드는 [켜기] 그대로 두고, Host PC IP를 아래로 바꿔요.", 16f, TEXT).apply { setLineSpacing(0f, 1.25f) })
         finalPanel.addView(text("127.0.0.1", 34f, GREEN, bold = true).apply { setPadding(0, dp(8), 0, dp(8)); gravity = Gravity.CENTER })
         finalPanel.addView(text(
-            "3. [확인]을 누르고 프리스타일을 재부팅해요.\n" +
+            "3. [확인]을 누르고 TV를 재부팅해요.\n" +
             "4. 앱 목록에서 CloudPlay를 켜고 Xbox 계정으로 로그인하면 끝이에요.\n\n" +
             "새 버전은 앱을 켤 때 알아서 설치돼요. 이 설치 앱은 지워도 돼요.", 16f, TEXT).apply { setLineSpacing(0f, 1.25f) })
         root.addView(finalPanel)
@@ -186,7 +186,7 @@ class MainActivity : Activity() {
     private fun onFind() {
         if (running) return
         setBusy(true)
-        status("같은 와이파이에서 프리스타일을 찾는 중이에요… (최대 1분)", clear = true)
+        status("같은 와이파이에서 프리스타일과 삼성 TV를 찾는 중이에요… (최대 1분)", clear = true)
         Thread {
             val list = findProjectors()
             runOnUiThread {
@@ -203,7 +203,7 @@ class MainActivity : Activity() {
             return
         }
         if (phoneAddresses().isEmpty()) {
-            status("이 폰이 와이파이에 연결돼 있지 않아요. 프리스타일과 같은 와이파이에 연결해 주세요.", clear = true)
+            status("이 폰이 와이파이에 연결돼 있지 않아요. TV와 같은 와이파이에 연결해 주세요.", clear = true)
             return
         }
         guidePanel.visibility = View.GONE
@@ -214,7 +214,7 @@ class MainActivity : Activity() {
             return
         }
         setBusy(true)
-        status("같은 와이파이에서 프리스타일을 찾는 중이에요… (최대 1분)", clear = true)
+        status("같은 와이파이에서 프리스타일과 삼성 TV를 찾는 중이에요… (최대 1분)", clear = true)
         Thread {
             val list = findProjectors()
             runOnUiThread {
@@ -226,8 +226,8 @@ class MainActivity : Activity() {
 
     private fun pickProjector(list: List<Device>, then: (Device) -> Unit) {
         if (list.isEmpty()) {
-            status("프리스타일을 못 찾았어요. 프리스타일이 켜져 있고 이 폰과 같은 와이파이인지 확인해 주세요. " +
-                "프리스타일 IP(설정 → 일반 → 네트워크 → 네트워크 상태)를 위 칸에 직접 넣어도 돼요.")
+            status("프리스타일이나 삼성 TV를 못 찾았어요. TV가 켜져 있고 이 폰과 같은 와이파이인지 확인해 주세요. " +
+                "TV IP(설정 → 일반 → 네트워크 → 네트워크 상태)를 위 칸에 직접 넣어도 돼요.")
             return
         }
         val sorted = list.sortedByDescending { if (it.name.contains("freestyle", true)) 1 else 0 }
@@ -237,7 +237,7 @@ class MainActivity : Activity() {
             return
         }
         AlertDialog.Builder(this)
-            .setTitle("어느 기기가 프리스타일인가요?")
+            .setTitle("어느 기기에 설치할까요?")
             .setItems(sorted.map { "${it.name} ${it.model} (${it.ip})" }.toTypedArray()) { _, i ->
                 tvIpInput.setText(sorted[i].ip)
                 then(sorted[i])
@@ -249,7 +249,7 @@ class MainActivity : Activity() {
         setBusy(true, installing = true)
         cancelled = false
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        status("프리스타일: $ip", clear = true)
+        status("설치할 기기: $ip", clear = true)
         Thread {
             try {
                 install(ip)
@@ -285,18 +285,29 @@ class MainActivity : Activity() {
                         guidePanel.visibility = View.VISIBLE
                         scroll.post { scroll.smoothScrollTo(0, guidePanel.top) }
                     }
-                    status("아래 안내대로 개발자 모드를 켜 주세요. 프리스타일이 다시 켜지면 자동으로 이어서 설치해요…")
+                    status("아래 안내대로 개발자 모드를 켜 주세요. TV가 다시 켜지면 자동으로 이어서 설치해요…")
                 }
                 Thread.sleep(4000)
             }
         }
         runOnUiThread { guidePanel.visibility = View.GONE }
-        status("프리스타일과 연결됐어요.")
+        status("TV와 연결됐어요.")
 
         try {
+            // 2023+ TVs (Tizen 7 and up) only take apps re-signed with a
+            // certificate made for that one TV through a Samsung account.
+            // This app does not do that yet, so stop with a clear message.
+            val ver = try { sdb.platformVersion() } catch (_: Exception) { null }
+            val major = ver?.substringBefore('.')?.toIntOrNull()
+            if (ver != null) status("TV 타이젠 버전: $ver")
+            if (major != null && major >= 7) {
+                status("이 TV는 2023년 이후 모델(타이젠 7 이상)이라 이 앱으로는 아직 설치할 수 없어요. " +
+                    "삼성 계정으로 TV 전용 인증서를 만들어 다시 서명해야 해서, 지금은 PC의 TizenBrew Installer로 설치해 주세요.")
+                return
+            }
             closeApp(ip)
             Thread.sleep(1500)
-            status("프리스타일로 보내는 중이에요…")
+            status("TV로 보내는 중이에요…")
             sdb.pushFile(REMOTE_FILE, rel.second)
             Thread.sleep(3000)
             status("설치하는 중이에요… (1~2분)")
@@ -314,7 +325,7 @@ class MainActivity : Activity() {
                     status("설치는 끝났다고 나왔는데 버전 확인이 안 돼요. 설치 버튼을 한 번 더 눌러 주세요.")
                 else -> {
                     status("설치가 안 됐어요. 설치 버튼을 다시 눌러 주세요.")
-                    status("프리스타일이 보낸 내용:\n" + out.trim().lines().takeLast(6).joinToString("\n"))
+                    status("TV가 보낸 내용:\n" + out.trim().lines().takeLast(6).joinToString("\n"))
                 }
             }
         } finally {

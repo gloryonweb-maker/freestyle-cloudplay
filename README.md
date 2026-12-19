@@ -4,6 +4,17 @@
 
 > 개인이 만든 비공식 앱이에요. Microsoft·Xbox·삼성과 관계없어요.
 
+## 안드로이드 폰으로 설치하기 (PC 없이)
+
+👉 **[CloudPlay-Installer.apk 내려받기](https://github.com/gloryonweb-maker/freestyle-cloudplay/releases/download/android/CloudPlay-Installer.apk)** (안드로이드 폰에서 누르세요)
+
+1. 내려받은 파일을 눌러 설치해요. "출처를 알 수 없는 앱" 허용 창이 뜨면 허용해요.
+2. 폰과 TV를 같은 와이파이에 두고 **CloudPlay 설치** 앱을 열어 **CloudPlay 설치하기**를 눌러요.
+3. 앱이 TV를 찾고, 개발자 모드 켜는 법과 **Host PC IP에 넣을 숫자(이 폰의 IP)** 를 보여 줘요. 그대로 따라 하면 TV가 다시 켜질 때 알아서 설치해요.
+4. 끝나면 앱이 알려 주는 대로 Host PC IP를 `127.0.0.1`로 바꾸고 재부팅해요.
+
+더 프리스타일 1세대와 삼성 스마트 TV(대략 2017~2022년 타이젠 모델)에 설치할 수 있어요. 2023년 이후 모델(타이젠 7 이상)은 아직 이 앱으로는 안 돼요. 아이폰은 지원하지 않아요.
+
 ## 설치 방법 (PC 한 대와 리모컨만 있으면 돼요)
 
 준비물: 윈도우 PC 1대 (설치할 때만 프리스타일과 **같은 와이파이**), 휴대폰 **SmartThings 앱** (프리스타일 리모컨에는 숫자 버튼이 없어서 필요해요)
@@ -55,5 +66,6 @@
 - `app/` : 전용 앱 (config.xml, index.html, icon.png). 빌드할 때 `app/service/`에 도우미 서비스가 들어가요.
 - `service-src/` : 도우미 서비스. 사이트 화면을 TV용으로 맞추고, 리모컨·업데이트를 처리해요.
 - `installer/` : 윈도우 설치 프로그램 (`CloudPlay-Installer.exe`).
+- `android/` : 안드로이드 설치 앱 (`CloudPlay-Installer.apk`). `build-android.yml`이 빌드해서 `android` 릴리스에 올려요.
 - `.github/workflows/build-app.yml` : main에 올라가면 앱과 설치 프로그램을 빌드해서 릴리스(v1.1.x)에 올려요.
 - `package.json`, `userScript.js` : 처음에 만든 TizenBrew 모듈 버전 (지금은 안 써요).
