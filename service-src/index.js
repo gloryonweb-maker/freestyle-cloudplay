@@ -52,7 +52,23 @@ function setState(s, err) {
 }
 
 // ---------- sdb: relaunch the app with the inspector on ----------
-function launchInDebug(cb) {
+// "debug" fails while the closing copy of the app is still on its way out
+// (it can take a few seconds, more after a long session), so try again for
+// a while instead of giving up on the first answer. A refused connection
+// means the daemon will not talk to us (Host PC IP): no point retrying that.
+var DEBUG_TRIES = 8;
+var DEBUG_RETRY_MS = 1500;
+
+function launchInDebug(cb, attempt) {
+  attempt = attempt || 1;
+  launchInDebugOnce(function (err, port) {
+    if (!err || attempt >= DEBUG_TRIES || /ECONNREFUSED|Host PC IP/.test(err)) return cb(err, port);
+    console.log('[cloudplay] debug launch try ' + attempt + ' failed (' + err + '), retrying');
+    setTimeout(function () { launchInDebug(cb, attempt + 1); }, DEBUG_RETRY_MS);
+  });
+}
+
+function launchInDebugOnce(cb) {
   var done = false;
   function finish(err, port) {
     if (done) return;
@@ -83,10 +99,14 @@ function launchInDebug(cb) {
       });
       sh.on('close', function () {
         if (!done) finish('sdb: no debug port in "' + out.trim() + '"');
+        try { client._stream.end(); } catch (e) {}
       });
     }, 800);
   });
-  setTimeout(function () { finish('sdb: timeout'); }, 15000);
+  setTimeout(function () {
+    if (!done) { try { client._stream.end(); } catch (e) {} }
+    finish('sdb: timeout');
+  }, 15000);
 }
 
 // Runs "shell:0 <cmd>" on the daemon; onData gets its output, onDone(err)
@@ -185,8 +205,10 @@ function attach(port, attempt) {
       }
     });
     ws.on('close', function () {
-      if (cdp === ws) { cdp = null; }
       phoneLogin.detach(send);
+      // A late close of an old link must not undo a newer one.
+      if (cdp !== ws && (cdp || state !== 'ready')) return;
+      cdp = null;
       setState('idle');
     });
     ws.on('error', function (e) {
@@ -289,6 +311,45 @@ function rewriteScript(send, p) {
   });
 }
 
+// The app can go away without the inspector socket ever closing (the
+// projector drops the process). Ask the page something; no answer means the
+// link is dead, so let the app's next start attach again.
+function checkAlive(cb) {
+  var ws = cdp;
+  if (!ws || state !== 'ready') return cb();
+  var answered = false;
+  function done() {
+    if (answered) return;
+    answered = true;
+    cb();
+  }
+  try {
+    ws.__ping = (ws.__ping || 0) + 1;
+    var pingId = 1000000000 + ws.__ping;
+    var onMsg = function (raw) {
+      if (String(raw).indexOf('"id":' + pingId) < 0) return;
+      ws.removeListener('message', onMsg);
+      done();
+    };
+    ws.on('message', onMsg);
+    ws.send(JSON.stringify({ id: pingId, method: 'Page.getFrameTree', params: {} }));
+    setTimeout(function () {
+      ws.removeListener('message', onMsg);
+      if (answered) return;
+      console.log('[cloudplay] inspector link is dead, dropping it');
+      if (cdp === ws) {
+        cdp = null;
+        setState('idle');
+      }
+      try { ws.terminate(); } catch (e) {}
+      done();
+    }, 1000);
+  } catch (e) {
+    if (cdp === ws) { cdp = null; setState('idle'); }
+    done();
+  }
+}
+
 function start() {
   if (state === 'starting' || state === 'ready') return;
   setState('starting');
@@ -335,8 +396,11 @@ function serve() {
       // Retry after a failure, but not while starting or attached.
       if (state === 'failed') state = 'idle';
       start();
+      return res.end(JSON.stringify({ state: state, error: lastError }));
     }
-    res.end(JSON.stringify({ state: state, error: lastError }));
+    checkAlive(function () {
+      res.end(JSON.stringify({ state: state, error: lastError }));
+    });
   }).listen(PORT, '127.0.0.1');
 }
 
