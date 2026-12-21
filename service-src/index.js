@@ -18,6 +18,8 @@
  *   GET /update?have=1.0.6 -> {"state": "none"|"available"|..., "latest": "1.0.7"}
  *   GET /update/install     -> downloads and installs the latest release
  *
+ * phone-login.js serves the phone sign-in page on port 8096 (see there).
+ *
  * Needs: developer mode on, Host PC IP set to 127.0.0.1.
  */
 
@@ -28,6 +30,7 @@ var INJECT = require('./inject-source.js');
 var css = require('./css-downlevel.js');
 var js = require('./js-downlevel.js');
 var updater = require('./updater.js');
+var phoneLogin = require('./phone-login.js');
 
 var APP_ID = 'FrstyCloud.CloudPlay';
 var PORT = 8095;
@@ -153,6 +156,10 @@ function attach(port, attempt) {
         send('Storage.clearDataForOrigin', { origin: origin, storageTypes: 'service_workers,cache_storage' });
       });
       send('Page.addScriptToEvaluateOnNewDocument', { source: INJECT });
+      // QR code on the Microsoft sign-in page, to sign in from the phone.
+      var phoneScript = phoneLogin.pageScript();
+      if (phoneScript) send('Page.addScriptToEvaluateOnNewDocument', { source: phoneScript });
+      phoneLogin.attach(send);
       // Rewrite the site's stylesheets and scripts on their way in (see
       // css-downlevel.js and js-downlevel.js).
       send('Fetch.enable', { patterns: [
@@ -179,6 +186,7 @@ function attach(port, attempt) {
     });
     ws.on('close', function () {
       if (cdp === ws) { cdp = null; }
+      phoneLogin.detach(send);
       setState('idle');
     });
     ws.on('error', function (e) {
@@ -335,6 +343,7 @@ function serve() {
 module.exports.onStart = function () {
   console.log('[cloudplay] service started');
   serve();
+  phoneLogin.start();
 };
 
 module.exports.onRequest = function () {};
