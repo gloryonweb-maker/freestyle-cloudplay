@@ -56,10 +56,6 @@
   var gone = false;
   var askedStart = false;
   var launchedService = false;
-  // Retry after a failed start, but only once a minute: the retry restarts
-  // the app, and a page's memory does not survive that.
-  var retried = false;
-  try { retried = Date.now() - Number(localStorage.getItem('cp_retry_at') || 0) < 60000; } catch (e) {}
 
   // Keys the remote should send to the page (Back is sent by default).
   try {
@@ -228,18 +224,7 @@
         msg.textContent = T('Xbox로 이동 중…', 'Opening Xbox…');
         return open();
       }
-      if (r.state === 'failed') {
-        // One more go before opening without the helper: the last try may
-        // have hit the app while it was still closing.
-        if (!retried && !/Host PC IP|ECONNREFUSED/.test(r.error || '')) {
-          retried = true;
-          try { localStorage.setItem('cp_retry_at', String(Date.now())); } catch (e) {}
-          askedStart = false;
-          r.state = 'idle';
-        } else {
-          return openWithoutHelper(r.error);
-        }
-      }
+      if (r.state === 'failed') return openWithoutHelper(r.error);
       if (r.state === 'idle' && !askedStart) {
         // This restarts the app with the helper attached; the new instance
         // of this page then finds the service "ready".
