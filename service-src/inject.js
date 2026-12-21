@@ -559,6 +559,11 @@
     // transitions stay: the site waits for their end events.
     '*, *::before, *::after { scroll-behavior: auto !important;' +
     '  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }' +
+    // Signed in, the cloud gaming home keeps a tall empty hero area and puts
+    // "Jump back in" at its bottom. Pull that row up under the header (no
+    // scaling: only the empty space goes).
+    '#shell-content section > div:first-child > div.justify-end {' +
+    '  min-height: 0 !important; padding-top: 60px !important; margin-top: 0 !important; }' +
     '.cp-focus { outline: 4px solid #4fc3ff !important; outline-offset: 2px !important;' +
     '  box-shadow: 0 0 0 8px rgba(79,195,255,0.35) !important; }' +
     '#cp-toast { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%);' +
