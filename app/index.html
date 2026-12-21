@@ -134,24 +134,75 @@
   function appVersion() {
     try { return tizen.application.getCurrentApplication().appInfo.version; } catch (e) { return '0'; }
   }
+  // Remembers update attempts, so a release that does not install (or an
+  // install that leaves the app running) cannot hold the app on the update
+  // screen at every start.
+  function lastTry() {
+    try { return JSON.parse(localStorage.getItem('cp_update_try') || 'null') || {}; } catch (e) { return {}; }
+  }
+  function saveTry(t) {
+    try { localStorage.setItem('cp_update_try', JSON.stringify(t)); } catch (e) {}
+  }
   function checkUpdate() {
     ask('/update?have=' + appVersion(), function (u) {
-      if (u && u.state === 'available' && u.latest) return runUpdate(u.latest);
+      if (u && u.state === 'available' && u.latest) {
+        var t = lastTry();
+        var recent = t.v === u.latest && Date.now() - (t.at || 0) < 30 * 60 * 1000;
+        // Two tries at the same version within half an hour: skip it for now.
+        if (!(recent && t.n >= 2)) return runUpdate(u.latest, recent ? t.n + 1 : 1);
+      }
       started = Date.now();
       poll();
     }, 4000);
   }
-  function runUpdate(version) {
+  function giveUp(text) {
+    note.textContent = text;
+    started = Date.now();
+    setTimeout(poll, 2000);
+  }
+  function closeApp(text) {
+    msg.textContent = text;
+    note.textContent = T('앱을 다시 켜 주세요.', 'Please open the app again.');
+    setTimeout(function () {
+      try { tizen.application.getCurrentApplication().exit(); } catch (e) { location.reload(); }
+    }, 4000);
+  }
+  function runUpdate(version, n) {
+    saveTry({ v: version, at: Date.now(), n: n });
     msg.textContent = T('새 버전 ' + version + ' 설치 중…', 'Installing version ' + version + '…');
     note.textContent = T('1~2분 걸려요. 앱이 꺼지면 다시 켜 주세요.', 'This takes a minute or two. Open the app again when it closes.');
     ask('/update/install', function () {});
+    var begun = Date.now();
+    var lastHeard = Date.now();
+    var kicked = false;
+    var seenWork = false;
     (function watch() {
       setTimeout(function () {
         ask('/update?have=' + appVersion(), function (u) {
+          var now = Date.now();
+          if (u) lastHeard = now;
           if (u && u.state === 'failed') {
-            note.textContent = T('업데이트를 못 했어요. 지금 버전으로 열어요. (', 'Could not update; opening this version. (') + u.error + ')';
-            started = Date.now();
-            return setTimeout(poll, 2000);
+            return giveUp(T('업데이트를 못 했어요. 지금 버전으로 열어요. (', 'Could not update; opening this version. (') + u.error + ')');
+          }
+          if (u && (u.state === 'downloading' || u.state === 'installing')) seenWork = true;
+          // Installed, but this copy of the app is still running.
+          if (u && seenWork && u.state === 'none') {
+            return closeApp(T('업데이트 끝!', 'Updated!'));
+          }
+          // The install did not start: ask once more, then give up.
+          if (u && u.state === 'available' && !seenWork && now - begun > 10000) {
+            if (!kicked) { kicked = true; ask('/update/install', function () {}); }
+            else if (now - begun > 30000) {
+              return giveUp(T('업데이트가 시작되지 않아요. 지금 버전으로 열어요.', 'The update did not start; opening this version.'));
+            }
+          }
+          // The helper went quiet: the install usually replaced it.
+          if (!u && now - lastHeard > 60000) {
+            return closeApp(T('업데이트를 마쳤을 거예요.', 'The update has likely finished.'));
+          }
+          // Never wait more than five minutes.
+          if (now - begun > 5 * 60 * 1000) {
+            return giveUp(T('업데이트가 너무 오래 걸려요. 지금 버전으로 열어요.', 'The update is taking too long; opening this version.'));
           }
           watch();
         }, 4000);
