@@ -21,6 +21,20 @@ var CHECK_EVERY_MS = 20 * 60 * 1000;
 var info = { state: 'idle', latest: '', error: '' };
 var checkedAt = 0;
 var asset = '';
+// The version install() last dealt with and how that ended (null while it has
+// not). check() keeps that answer until it looks for releases again;
+// otherwise a failed install would turn back into "available" at the app's
+// next question, and the app would wait on its update screen forever.
+var tried = '';
+var triedState = null;
+
+function ended(state, error) {
+  tried = info.latest;
+  triedState = state;
+  info.state = state;
+  info.error = error || '';
+  console.log('[cloudplay] update ' + info.latest + ': ' + state + (error ? ' (' + error + ')' : ''));
+}
 
 function newer(a, b) {
   var x = String(a).replace(/^v/, '').split('.');
@@ -54,7 +68,8 @@ function get(url, cb, hops) {
 function check(have, cb) {
   if (info.state === 'downloading' || info.state === 'installing') return cb && cb();
   if (Date.now() - checkedAt < CHECK_EVERY_MS && info.latest) {
-    info.state = newer(info.latest, have) ? 'available' : 'none';
+    if (!newer(info.latest, have)) info.state = 'none';
+    else info.state = triedState && tried === info.latest ? triedState : 'available';
     return cb && cb();
   }
   if (info.state === 'checking') return cb && cb();
@@ -71,6 +86,8 @@ function check(have, cb) {
       info.latest = String(rel.tag_name || '').replace(/^v/, '');
       asset = wgt ? wgt.browser_download_url : '';
       checkedAt = Date.now();
+      triedState = null;
+      info.error = '';
       info.state = asset && newer(info.latest, have) ? 'available' : 'none';
     } catch (e) {
       info.state = 'failed';
@@ -84,12 +101,9 @@ function check(have, cb) {
 function install(sdbShell) {
   if (info.state !== 'available' || !asset) return;
   info.state = 'downloading';
+  info.error = '';
   get(asset, function (err, data) {
-    if (err) {
-      info.state = 'failed';
-      info.error = 'download: ' + err.message;
-      return;
-    }
+    if (err) return ended('failed', 'download: ' + err.message);
     try {
       if (!fs.existsSync(DIR)) {
         DIR.split('/').reduce(function (p, part) {
@@ -100,20 +114,15 @@ function install(sdbShell) {
       }
       fs.writeFileSync(FILE, data);
     } catch (e) {
-      info.state = 'failed';
-      info.error = 'save: ' + e.message;
-      return;
+      return ended('failed', 'save: ' + e.message);
     }
     info.state = 'installing';
     // Installing replaces this app, which also stops this service; the
     // install itself carries on in the daemon.
     var out = '';
     sdbShell('vd_appinstall ' + PKG_ID + ' ' + FILE, function (d) { out += d; }, function (e) {
-      if (/install completed/i.test(out)) info.state = 'none';
-      else {
-        info.state = 'failed';
-        info.error = 'install: ' + (e || out.trim().split('\n').pop());
-      }
+      if (/install completed/i.test(out)) ended('none');
+      else ended('failed', 'install: ' + (e || out.trim().split('\n').pop() || 'no output'));
     });
   });
 }

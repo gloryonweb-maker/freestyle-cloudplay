@@ -114,6 +114,11 @@ function sdbShell(cmd, onData, onDone) {
       sh.on('close', function () { finish(); });
     }, 800);
   });
+  // The daemon takes the connection but never answers when the Host PC IP is
+  // another machine: say so soon instead of waiting for the whole timeout.
+  setTimeout(function () {
+    if (client._state !== 2) finish('sdb: no answer (Host PC IP를 127.0.0.1로 설정해야 해요)');
+  }, 10000);
   setTimeout(function () { finish('sdb: timeout'); }, 180000);
 }
 
