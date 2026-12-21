@@ -1,6 +1,6 @@
 name: Back up the author certificate
 
-# One-time job: takes the author certificate out of the Actions cache, locks
+# One-time job (second run, secret now set): takes the author certificate out of the Actions cache, locks
 # it with the AUTHOR_KEY_PASS secret and commits the locked file to this
 # branch. The certificate itself is never printed or uploaded unlocked.
 on:
