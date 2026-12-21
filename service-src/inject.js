@@ -11,11 +11,10 @@
  *  - A normal arrow mouse cursor instead of the TV ring.
  *  - Lighter rendering: no backdrop blur.
  *  - Opens the Microsoft sign-in page first when nobody is signed in.
- *  - A loading screen over the home until it reacts to the remote.
  */
 (function () {
   'use strict';
-  var VERSION = 7;
+  var VERSION = 6;
   if (window.__cloudplay && window.__cloudplay.version >= VERSION) return;
   window.__cloudplay = { version: VERSION };
 
@@ -835,90 +834,6 @@
     if (current) { current.classList.remove('cp-focus'); current = null; }
   }, true);
 
-  // ---------- loading screen ----------
-  // The home arrives with its icons and game tiles already drawn, seconds
-  // before it reacts to anything. Keep a loading screen (looks like the app's
-  // splash) over it until the page is live, so nobody presses dead buttons.
-  // It is a style sheet only: no elements in the page, which React is about
-  // to take over, and no box in front of what the site looks at.
-  var ICON = 'data:image/webp;base64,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';
-  var signInAt = 0; // when autoSignIn pressed the button
-  function loadingScreen() {
-    if (window.top !== window || location.hostname !== 'play.xbox.com') return;
-    var HOME = /^\/[a-z]{2}-[a-z]{2}(\/play)?\/?$/i;
-    if (!HOME.test(location.pathname)) return;
-    var sheet;
-    try {
-      sheet = new CSSStyleSheet();
-      sheet.replaceSync(
-        'html::before, html::after, body::before { position: fixed !important; box-sizing: border-box !important;' +
-        '  z-index: 2147483647 !important; pointer-events: none !important; margin: 0 !important; opacity: 1 !important; }' +
-        'html::before { content: "CloudPlay" !important; display: block !important;' +
-        '  left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important;' +
-        '  padding: calc(50vh + 52px) 0 0 !important; text-align: center !important;' +
-        '  font: bold 44px/50px sans-serif !important; color: #e8e8ff !important;' +
-        '  background: #14162e url(' + ICON + ') no-repeat center calc(50vh - 196px) / 220px 220px !important; }' +
-        'body::before { content: "' + T('불러오는 중…', 'Loading…') + '" !important; display: block !important;' +
-        '  left: 0 !important; top: calc(50vh + 130px) !important; width: 100% !important; height: 37px !important;' +
-        '  text-align: center !important; font: 26px/37px sans-serif !important; color: rgba(232,232,255,.75) !important; }' +
-        'html::after { content: "" !important; display: block !important;' +
-        '  left: calc(50% - 28px) !important; top: calc(50vh + 205px) !important; width: 56px !important; height: 56px !important;' +
-        '  border: 6px solid rgba(232,232,255,.2) !important; border-top-color: #e8e8ff !important;' +
-        '  border-radius: 50% !important; animation: cp-spin 1s linear infinite !important; }' +
-        '@keyframes cp-spin { to { transform: rotate(360deg); } }');
-      document.adoptedStyleSheets = Array.prototype.slice.call(document.adoptedStyleSheets).concat([sheet]);
-    } catch (e) { return; }
-
-    var started = Date.now();
-    var liveAt = 0;
-    var MOUSE = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick'];
-    function block(e) {
-      // Real presses only: autoSignIn's click must get through.
-      if (e.isTrusted && !e.button) { e.preventDefault(); e.stopImmediatePropagation(); }
-    }
-    MOUSE.forEach(function (t) { window.addEventListener(t, block, true); });
-
-    function focused() {
-      var a = document.activeElement;
-      return !!a && a !== document.body && a !== document.documentElement;
-    }
-    // React puts its own keys on an element once it handles it.
-    function live() {
-      var el = document.querySelector('.z-skip-to-main button') ||
-        document.querySelector('#shell-content a[href], #shell-content button');
-      return !!el && Object.keys(el).some(function (k) { return k.indexOf('__react') === 0; });
-    }
-    function tileShown() {
-      var list = document.querySelectorAll('#shell-content img');
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].complete && list[i].naturalWidth > 0 && list[i].offsetWidth > 100) return true;
-      }
-      return false;
-    }
-    function done() {
-      var now = Date.now();
-      if (!HOME.test(location.pathname)) return true;
-      if (now - started > 45000) return true; // never lock anyone out
-      if (!liveAt && (focused() || live())) liveAt = now;
-      if (!liveAt) return false;
-      // The sign-in page is about to replace this one.
-      if (signInAt) return now - signInAt > 5000;
-      if (openDialog()) return true;
-      // On the TV the site puts the focus on its first button ("skip to main
-      // page") when it is ready. The longer waits are for when it does not.
-      var wait = focused() ? (tileShown() ? 0 : 3000) : (tileShown() ? 4000 : 10000);
-      return now - liveAt >= wait;
-    }
-    var timer = setInterval(function () {
-      var ok = true;
-      try { ok = done(); } catch (e) {}
-      if (!ok) return;
-      clearInterval(timer);
-      MOUSE.forEach(function (t) { window.removeEventListener(t, block, true); });
-      document.adoptedStyleSheets = Array.prototype.filter.call(document.adoptedStyleSheets, function (x) { return x !== sheet; });
-    }, 200);
-  }
-
   // ---------- sign in first ----------
   // On the cloud gaming home, if nobody is signed in, open the Microsoft
   // sign-in page once per app session (the person asked for sign-in first).
@@ -939,7 +854,6 @@
         clearInterval(timer);
         try { sessionStorage.setItem('cp_signin_opened', '1'); } catch (e) {}
         toast(T('Xbox 로그인 화면을 여는 중…', 'Opening the Xbox sign-in…'));
-        signInAt = Date.now();
         b.click();
         return;
       }
@@ -951,7 +865,6 @@
   }
 
   // ---------- start ----------
-  loadingScreen();
   addStyle();
   document.addEventListener('DOMContentLoaded', addStyle);
   autoSignIn();
