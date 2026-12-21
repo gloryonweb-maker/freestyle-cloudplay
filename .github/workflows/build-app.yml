@@ -15,7 +15,8 @@ permissions:
 
 env:
   TIZEN_STUDIO_VER: 5.6
-  # The author key only lives in the Actions cache of this repo.
+  # The author key is signing/cloudplay-author.p12.enc, locked with the
+  # AUTHOR_KEY_PASS secret. Updates only install when signed with this key.
   KEY_PW: cloudplay-author-key
 
 jobs:
@@ -24,12 +25,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Restore author certificate
-        id: keycache
-        uses: actions/cache@v4
-        with:
-          path: keystore
-          key: cloudplay-author-key-v1
+      - name: Unlock author certificate
+        env:
+          AUTHOR_KEY_PASS: ${{ secrets.AUTHOR_KEY_PASS }}
+        run: |
+          exec > >(tee -a "${GITHUB_WORKSPACE}/build.log") 2>&1
+          mkdir -p keystore
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:AUTHOR_KEY_PASS \
+            -in signing/cloudplay-author.p12.enc -out keystore/cloudplay-author.p12
 
       - name: Install tools
         run: |
@@ -47,14 +50,6 @@ jobs:
           ls "${GITHUB_WORKSPACE}/tizen-studio/tools/ide/bin" | head
           rm tizen-installer
           echo "${GITHUB_WORKSPACE}/tizen-studio/tools/ide/bin" >> "$GITHUB_PATH"
-
-      - name: Create author certificate (first run only)
-        if: steps.keycache.outputs.cache-hit != 'true'
-        run: |
-          exec > >(tee -a "${GITHUB_WORKSPACE}/build.log") 2>&1
-          mkdir -p keystore
-          tizen certificate -a CloudPlay -p "$KEY_PW" -c KR -n gloryonweb -f cloudplay-author -- "${GITHUB_WORKSPACE}/keystore"
-          ls -la keystore
 
       - name: Write signing profile
         run: |
